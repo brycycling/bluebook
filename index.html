@@ -46,58 +46,83 @@ button,select,input{font:inherit;color:inherit}
 </div></header>
 
 <style>
-.filters{background:var(--panel);border-bottom:1px solid var(--rule);padding-top:14px;padding-bottom:14px}
-.frow{display:flex;flex-wrap:wrap;gap:10px 12px;align-items:end}
+.shell{max-width:1460px;margin:0 auto;display:grid;grid-template-columns:272px minmax(0,1fr);gap:32px;padding:0 max(3vw,14px)}
+.side{position:sticky;top:0;align-self:start;max-height:100vh;overflow:auto;padding:18px 4px 40px 0;border-right:1px solid var(--rule);padding-right:20px}
+.sidehead{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px}
+.sidehead h2{font-size:22px}
+.lnkbtn{border:0;background:none;color:var(--accent);cursor:pointer;font-size:14px;font-weight:500;padding:6px 2px;min-height:36px}
+.lnkbtn:hover{text-decoration:underline}
+#side-close{display:none}
+.fs{border-bottom:1px solid var(--rule);padding:4px 0}
+.fs>summary{list-style:none;cursor:pointer;display:flex;justify-content:space-between;align-items:center;padding:10px 0;font-weight:600;font-size:14.5px;min-height:44px}
+.fs>summary::-webkit-details-marker{display:none}
+.fs>summary::after{content:"";width:8px;height:8px;border-right:2px solid var(--mute);border-bottom:2px solid var(--mute);transform:rotate(45deg);margin:0 4px 4px 8px;flex:none}
+.fs[open]>summary::after{transform:rotate(-135deg);margin-bottom:-4px}
+.fs>summary .cnt{margin-left:auto;background:var(--accent);color:var(--bg);border-radius:10px;font-size:12px;padding:1px 8px;font-weight:600}
+.fbody{padding:0 0 12px}
+.cl input[type=search]{width:100%;margin-bottom:6px}
+.cl .acts{display:flex;gap:14px;margin-bottom:2px}
+.cl .acts button{border:0;background:none;color:var(--accent);cursor:pointer;font-size:13px;padding:4px 0}
+.olist{max-height:232px;overflow:auto}
+.olist.two{display:grid;grid-template-columns:1fr 1fr}
+.olist label,.radio label{display:flex;gap:9px;align-items:center;padding:5px 2px;cursor:pointer;font-size:14px;line-height:1.3;border-radius:4px}
+.olist label:hover,.radio label:hover{background:var(--panel)}
+.olist input,.radio input{flex:none;width:17px;height:17px;margin:0;accent-color:var(--accent)}
 .fld{display:flex;flex-direction:column;gap:3px}
 .fld>span{font-size:12.5px;color:var(--mute)}
 .ctl{min-height:40px;border:1px solid var(--rule);background:var(--bg);border-radius:6px;padding:7px 10px;font-size:15px}
-.ctl:focus-visible,.btn:focus-visible,.tab:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+.ctl:focus-visible,.btn:focus-visible,.tab:focus-visible,.lnkbtn:focus-visible,.fs>summary:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
 input.ctl{width:9em}input.ctl.wide{width:14em}
-.ms{position:relative}
-.ms>button{min-width:9.5em;text-align:left;cursor:pointer;display:flex;justify-content:space-between;gap:8px}
-.ms>button::after{content:"▾";color:var(--mute)}
-.pop{position:absolute;z-index:30;top:calc(100% + 4px);left:0;width:min(320px,86vw);background:var(--bg);border:1px solid var(--rule);border-radius:8px;box-shadow:0 10px 30px rgba(0,0,0,.18);padding:8px;display:none}
-.pop.on{display:block}
-.pop>input{width:100%;margin-bottom:6px}
-.pop label input{flex:none;width:18px;height:18px;margin:0}
-.pop .olist{max-height:300px;overflow:auto;display:block}
-.pop label{display:flex;gap:8px;align-items:center;padding:5px 4px;border-radius:4px;cursor:pointer;font-size:14px}
-.pop label:hover{background:var(--panel)}
-.pop .acts{display:flex;gap:6px;margin-bottom:6px}
+.side input.ctl{width:100%}
+.range{display:grid;grid-template-columns:1fr auto 1fr;gap:8px;align-items:center}
 .btn{min-height:40px;border:1px solid var(--rule);background:var(--bg);border-radius:6px;padding:7px 12px;cursor:pointer;font-size:14px}
 .btn.sm{min-height:30px;padding:3px 9px;font-size:13px}
-.btn.pri{background:var(--accent);color:var(--bg);border-color:var(--accent)}
+.btn.pri{background:var(--accent);color:#fff;border-color:var(--accent)}
 .btn:hover{border-color:var(--accent)}
-#active{margin-top:10px;font-size:13px;color:var(--mute)}
-</style>
-<section class="band filters" aria-label="Filters"><div class="wrap">
-  <div class="frow" id="frow">
-    <div class="fld"><span>Fiscal years</span><div class="ms" id="f-y"></div></div>
-    <div class="fld"><span>Category</span><div class="ms" id="f-s"></div></div>
-    <div class="fld"><span>Profession</span><div class="ms" id="f-p"></div></div>
-    <div class="fld"><span>Specialty</span><div class="ms" id="f-sp"></div></div>
-    <div class="fld"><span>Specialty basis</span><select class="ctl" id="f-src">
-      <option value="all">Any (incl. unknown)</option><option value="known">Reported or inferred</option><option value="rep">Reported only (2025/26)</option></select></div>
-    <div class="fld"><span>Organization type</span><div class="ms" id="f-ot"></div></div>
-    <div class="fld"><span>Payee name contains</span><input class="ctl wide" id="f-q" type="search" placeholder="Name"></div>
-    <div class="fld"><span>Min $</span><input class="ctl" id="f-min" type="number" inputmode="decimal" placeholder="25000"></div>
-    <div class="fld"><span>Max $</span><input class="ctl" id="f-max" type="number" inputmode="decimal" placeholder="any"></div>
-    <button class="btn" id="f-reset">Reset filters</button>
-  </div>
-  <div id="active"></div>
-</div></section>
-
-<style>
-.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(150px,45%),1fr));gap:0;border-bottom:1px solid var(--rule)}
-.kpi{padding:14px 16px;border-right:1px solid var(--rule)}
+.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:16px 0 12px}
+#side-open{display:none}
+.chips{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.chip{display:inline-flex;align-items:center;gap:6px;border:1px solid color-mix(in srgb,var(--accent) 40%,transparent);background:color-mix(in srgb,var(--accent) 9%,var(--bg));color:var(--ink);border-radius:16px;padding:4px 6px 4px 11px;font-size:13px;cursor:pointer;min-height:30px}
+.chip b{font-weight:600}
+.chip::after{content:"\00d7";font-size:16px;line-height:1;color:var(--accent);padding:0 3px}
+.chip:hover{border-color:var(--accent)}
+.chips .none{font-size:13px;color:var(--mute)}
+.scrim{display:none}
+@media(max-width:900px){
+.shell{grid-template-columns:minmax(0,1fr)}
+.side{position:fixed;z-index:60;top:0;left:0;bottom:0;width:min(340px,88vw);height:100vh;height:100dvh;max-height:none;overflow-y:auto;overscroll-behavior:contain;background:var(--bg);padding:16px 18px 40px;border-right:1px solid var(--rule);transform:translateX(-105%);transition:transform .2s ease;box-shadow:0 0 40px rgba(0,0,0,.25)}
+.side.on{transform:none}
+#side-close{display:inline-flex}#side-open{display:inline-flex}
+.scrim.on{display:block;position:fixed;inset:0;z-index:55;background:rgba(10,18,48,.4)}
+}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(140px,45%),1fr));gap:0;border:1px solid var(--rule);border-radius:8px}
+.kpi{padding:12px 16px;border-right:1px solid var(--rule)}
 .kpi:last-child{border-right:0}
-.kpi b{display:block;font-family:"Libre Caslon Text",Georgia,serif;font-weight:400;font-size:clamp(21px,2.4vw,28px);white-space:nowrap}
+.kpi b{display:block;font-family:"Libre Caslon Text",Georgia,serif;font-weight:400;font-size:clamp(20px,2.2vw,27px);white-space:nowrap}
 .kpi span{font-size:12.5px;color:var(--mute)}
 </style>
-<section class="kpis wrap" id="kpis" aria-label="Summary of filtered rows"></section>
+<div class="shell">
+<aside class="side" id="side" aria-label="Filters">
+  <div class="sidehead"><h2>Filters</h2><span><button class="lnkbtn" id="f-reset" type="button">Clear all</button> <button class="btn sm pri" id="side-close" type="button">Done</button></span></div>
+  <details class="fs" open><summary>Category</summary><div class="fbody cl" id="f-s"></div></details>
+  <details class="fs" open><summary>Fiscal year</summary><div class="fbody cl" id="f-y"></div></details>
+  <details class="fs" open><summary>Payee name</summary><div class="fbody"><input class="ctl" id="f-q" type="search" placeholder="Name"></div></details>
+  <details class="fs" open><summary>Amount</summary><div class="fbody range"><input class="ctl" id="f-min" type="number" inputmode="decimal" placeholder="Min $" aria-label="Minimum amount"><span class="note" style="margin:0">to</span><input class="ctl" id="f-max" type="number" inputmode="decimal" placeholder="Max $" aria-label="Maximum amount"></div></details>
+  <details class="fs" open><summary>Profession</summary><div class="fbody cl" id="f-p"></div></details>
+  <details class="fs" open><summary>Specialty</summary><div class="fbody cl" id="f-sp"></div></details>
+  <details class="fs"><summary>Specialty basis</summary><div class="fbody radio" id="f-src">
+    <label><input type="radio" name="src" value="all"> Any, including unknown</label>
+    <label><input type="radio" name="src" value="known"> Reported or inferred</label>
+    <label><input type="radio" name="src" value="rep"> Reported only (2025/26)</label></div></details>
+  <details class="fs"><summary>Organization type</summary><div class="fbody cl" id="f-ot"></div></details>
+</aside>
+<div class="scrim" id="scrim"></div>
+<div class="content">
+  <div class="bar"><button class="btn" id="side-open" type="button">Filters</button><div class="chips" id="active" aria-live="polite"></div></div>
+  <section class="kpis" id="kpis" aria-label="Summary of filtered rows"></section>
 
 <style>
-.tabs{display:flex;gap:2px;overflow-x:auto;border-bottom:1px solid var(--rule);margin-top:8px}
+.tabs{display:flex;gap:2px;overflow-x:auto;border-bottom:1px solid var(--rule);margin-top:14px}
 .tab{flex:none;border:0;background:none;padding:12px 14px;min-height:44px;cursor:pointer;color:var(--mute);border-bottom:2px solid transparent;white-space:nowrap;font-weight:500}
 .tab[aria-selected=true]{color:var(--ink);border-bottom-color:var(--accent)}
 .view{display:none;padding-top:18px}.view.on{display:block}
@@ -129,7 +154,7 @@ td.lnk{color:var(--accent);cursor:pointer}td.lnk:hover{text-decoration:underline
 em.inf{font-style:italic;color:var(--mute)}
 @media(max-width:600px){table{font-size:13px}th,td{padding:5px 6px}}
 </style>
-<main class="band" style="padding-top:0"><div class="wrap">
+<main>
   <nav class="tabs" role="tablist">
     <button class="tab" role="tab" data-v="pivot">Pivot table</button>
     <button class="tab" role="tab" data-v="distribution">Distribution</button>
@@ -225,7 +250,8 @@ em.inf{font-style:italic;color:var(--mute)}
       <div><h2 style="font-size:20px;margin-bottom:8px">Reconciliation by year</h2><div class="scroll"><table id="n-rec"></table></div></div>
     </div>
   </section>
-</div></main>
+</main>
+</div></div>
 
 <style>footer{border-top:1px solid var(--rule);color:var(--mute);font-size:13px}</style>
 <footer class="band"><div class="wrap">Source: Medical Services Commission, Financial Statement — Unaudited Schedule of Payments by the Medical Services Plan, fiscal years ending March 31, 2012–2026. © Bryan Chow 2026</div></footer>
@@ -273,12 +299,12 @@ const MEAS={
   count:{l:'Number of rows',add:1,cnt:1,f:r=>r.length},
   uniq:{l:'Unique payees',add:1,cnt:1,f:r=>{const s=new Set();for(const i of r)s.add(cn[i]);return s.size}},
   mean:{l:'Mean',f:r=>{let s=0;for(const i of r)s+=amt[i];return r.length?s/r.length:NaN}},
-  median:{l:'Median',f:r=>q(sorted(r.map(i=>amt[i])),.5)},
-  p10:{l:'10th percentile',f:r=>q(sorted(r.map(i=>amt[i])),.1)},
-  p25:{l:'25th percentile',f:r=>q(sorted(r.map(i=>amt[i])),.25)},
-  p75:{l:'75th percentile',f:r=>q(sorted(r.map(i=>amt[i])),.75)},
-  p90:{l:'90th percentile',f:r=>q(sorted(r.map(i=>amt[i])),.9)},
-  p99:{l:'99th percentile',f:r=>q(sorted(r.map(i=>amt[i])),.99)},
+  median:{l:'Median',f:r=>q(sorted(Array.from(r,i=>amt[i])),.5)},
+  p10:{l:'10th percentile',f:r=>q(sorted(Array.from(r,i=>amt[i])),.1)},
+  p25:{l:'25th percentile',f:r=>q(sorted(Array.from(r,i=>amt[i])),.25)},
+  p75:{l:'75th percentile',f:r=>q(sorted(Array.from(r,i=>amt[i])),.75)},
+  p90:{l:'90th percentile',f:r=>q(sorted(Array.from(r,i=>amt[i])),.9)},
+  p99:{l:'99th percentile',f:r=>q(sorted(Array.from(r,i=>amt[i])),.99)},
   min:{l:'Minimum',f:r=>{let m=Infinity;for(const i of r)m=Math.min(m,amt[i]);return r.length?m:NaN}},
   max:{l:'Maximum',f:r=>{let m=-Infinity;for(const i of r)m=Math.max(m,amt[i]);return r.length?m:NaN}},
   sd:{l:'Standard deviation',f:r=>{const n=r.length;if(n<2)return NaN;let s=0,ss=0;for(const i of r){s+=amt[i];ss+=amt[i]*amt[i]}return Math.sqrt(Math.max(0,(ss-s*s/n)/(n-1)))}},
@@ -309,20 +335,19 @@ function fillSel(el,obj,keys,val){el.innerHTML=keys.map(k=>`<option value="${k}"
 const DEF={y:[],s:null,p:[],sp:[],ot:[],src:'all',q:'',min:'',max:''};
 let F;
 const MS={};
-function msel(id,opts,key,label){
-  const host=$('#'+id);host.innerHTML=`<button class="ctl" type="button" aria-haspopup="true"></button><div class="pop"><input class="ctl" type="search" placeholder="Search"><div class="acts"><button class="btn sm" data-a="all" type="button">All</button><button class="btn sm" data-a="none" type="button">Clear</button></div><div class="olist"></div></div>`;
-  const b=host.querySelector('button'),pop=host.querySelector('.pop'),inp=pop.querySelector('input'),box=pop.querySelector('.olist');
-  const paint=()=>{const s=F[key];b.textContent=!s.length?'All':s.length==1?opts.find(o=>o.v===s[0])?.l||'1 selected':s.length+' selected';
-    const t=inp.value.toLowerCase();box.innerHTML=opts.filter(o=>!t||o.l.toLowerCase().includes(t)).map(o=>`<label><input type="checkbox" value="${o.v}" ${s.includes(o.v)?'checked':''}> ${esc(o.l)}</label>`).join('')};
-  b.onclick=e=>{e.stopPropagation();const on=!pop.classList.contains('on');document.querySelectorAll('.pop.on').forEach(p=>p.classList.remove('on'));if(on){pop.classList.add('on');pop.style.left='0';inp.value='';paint();const r=pop.getBoundingClientRect();if(r.right>innerWidth-8)pop.style.left=Math.min(0,innerWidth-8-r.right)+'px';inp.focus()}};
-  pop.onclick=e=>e.stopPropagation();
-  inp.oninput=paint;
-  box.onchange=e=>{const v=+e.target.value;const s=F[key];const k=s.indexOf(v);if(e.target.checked&&k<0)s.push(v);if(!e.target.checked&&k>=0)s.splice(k,1);paint();changed()};
-  pop.querySelector('.acts').onclick=e=>{const a=e.target.dataset.a;if(!a)return;const t=inp.value.toLowerCase();F[key]=a=='none'?[]:opts.filter(o=>!t||o.l.toLowerCase().includes(t)).map(o=>o.v);paint();changed()};
+const LBL={y:'Year',s:'Category',p:'Profession',sp:'Specialty',ot:'Org type'};
+function msel(id,opts,key){
+  const host=$('#'+id),many=opts.length>12;
+  host.innerHTML=(many?'<input class="ctl" type="search" placeholder="Search">':'')+'<div class="acts"><button type="button" data-a="all">Select all</button><button type="button" data-a="none">Clear</button></div><div class="olist'+(key==='y'?' two':'')+'"></div>';
+  const inp=host.querySelector('input[type=search]'),box=host.querySelector('.olist'),sum=host.parentElement.querySelector('summary');
+  const paint=()=>{const sel=F[key];const t=inp?inp.value.toLowerCase():'';
+    box.innerHTML=opts.filter(o=>!t||o.l.toLowerCase().includes(t)).map(o=>`<label><input type="checkbox" value="${o.v}" ${sel.includes(o.v)?'checked':''}> ${esc(o.l)}</label>`).join('')||'<span class="note">No match</span>';
+    let c=sum.querySelector('.cnt');if(sel.length){if(!c){c=document.createElement('span');c.className='cnt';sum.appendChild(c)}c.textContent=sel.length}else if(c)c.remove()};
+  if(inp)inp.oninput=paint;
+  box.onchange=e=>{const v=+e.target.value;const sel=F[key];const k=sel.indexOf(v);if(e.target.checked&&k<0)sel.push(v);if(!e.target.checked&&k>=0)sel.splice(k,1);paint();changed()};
+  host.querySelector('.acts').onclick=e=>{const a=e.target.dataset.a;if(!a)return;const t=inp?inp.value.toLowerCase():'';F[key]=a=='none'?[]:opts.filter(o=>!t||o.l.toLowerCase().includes(t)).map(o=>o.v);paint();changed()};
   MS[key]={paint};paint();
 }
-document.addEventListener('click',()=>document.querySelectorAll('.pop.on').forEach(p=>p.classList.remove('on')));
-document.addEventListener('keydown',e=>{if(e.key==='Escape')document.querySelectorAll('.pop.on').forEach(p=>p.classList.remove('on'))});
 
 let qMatch=null,qLast=null;
 function applyFilter(){
@@ -339,11 +364,15 @@ function applyFilter(){
 }
 let tmr;
 function changed(){clearTimeout(tmr);tmr=setTimeout(()=>{store.set('f',F);run()},60)}
-function syncInputs(){$('#f-src').value=F.src;$('#f-q').value=F.q;$('#f-min').value=F.min;$('#f-max').value=F.max;Object.values(MS).forEach(m=>m.paint())}
-function activeText(){const p=[];const L=(k,arr,f)=>{if(arr.length)p.push(k+': '+(arr.length>3?arr.length+' selected':arr.map(f).join(', ')))};
-  L('Years',F.y,k=>Y[k].label);L('Category',F.s,k=>C.sec[k]);L('Profession',F.p,k=>C.prof[k]);L('Specialty',F.sp,k=>C.spec[k]);L('Org type',F.ot,k=>C.otype[k]);
-  if(F.src!=='all')p.push($('#f-src').selectedOptions[0].text);if(F.q)p.push(`name contains "${F.q}"`);if(F.min!=='')p.push('≥ '+money(+F.min));if(F.max!=='')p.push('≤ '+money(+F.max));
-  $('#active').textContent=p.length?'Showing '+p.join(' · '):'Showing all rows'}
+function syncInputs(){document.querySelectorAll('#f-src input').forEach(r=>r.checked=r.value===F.src);$('#f-q').value=F.q;$('#f-min').value=F.min;$('#f-max').value=F.max;Object.values(MS).forEach(m=>m.paint())}
+const SRCL={known:'Reported or inferred specialty',rep:'Reported specialty only'};
+function activeText(){const ch=[];
+  const L=(key,f)=>F[key].forEach(v=>ch.push([key,v,LBL[key],f(v)]));
+  L('s',k=>C.sec[k]);L('y',k=>Y[k].label);L('p',k=>C.prof[k]);L('sp',k=>C.spec[k]);L('ot',k=>C.otype[k]);
+  if(F.src!=='all')ch.push(['src','','Basis',SRCL[F.src]]);if(F.q)ch.push(['q','','Name',F.q]);if(F.min!=='')ch.push(['min','','Min',money(+F.min)]);if(F.max!=='')ch.push(['max','','Max',money(+F.max)]);
+  $('#active').innerHTML=ch.length?ch.map(([k,v,l,t])=>`<button class="chip" type="button" data-k="${k}" data-v="${v}" aria-label="Remove ${esc(l)} ${esc(t)}">${esc(l)}: <b>${esc(t)}</b></button>`).join('')+(ch.length>1?'<button class="lnkbtn" type="button" data-k="all">Clear all</button>':''):'<span class="none">No filters: showing every row</span>';
+  const g=['y','s','p','sp','ot'].filter(k=>F[k].length).length+(F.src!=='all')+(!!F.q)+(F.min!==''||F.max!=='');
+  $('#side-open').textContent=g?`Filters (${g})`:'Filters'}
 
 /* ---------- KPIs ---------- */
 function kpis(){
@@ -573,9 +602,15 @@ addEventListener('hashchange',()=>{const h=location.hash.slice(1);if(VIEWS.inclu
   prep();
   F=Object.assign({},DEF,store.get('f',{}));if(!Array.isArray(F.s))F.s=[C.sec.indexOf('Practitioners')];
   msel('f-y',Y.map((y,k)=>({v:k,l:y.label})),'y');msel('f-s',C.sec.map((s,k)=>({v:k,l:s})),'s');
-  const byL=a=>a.map((s,k)=>({v:k,l:s})).sort((x,y)=>x.l.localeCompare(y.l));
+  const byL=a=>a.map((s,k)=>({v:k,l:s==='—'?'Not applicable (organizations, etc.)':s})).sort((x,y)=>x.l.localeCompare(y.l));
   msel('f-p',byL(C.prof),'p');msel('f-sp',byL(C.spec),'sp');msel('f-ot',byL(C.otype),'ot');syncInputs();
-  $('#f-src').onchange=e=>{F.src=e.target.value;changed()};$('#f-q').oninput=e=>{F.q=e.target.value;changed()};
+  $('#f-src').onchange=e=>{F.src=e.target.value;changed()};
+  $('#active').onclick=e=>{const b=e.target.closest('[data-k]');if(!b)return;const k=b.dataset.k;
+    if(k==='all'){$('#f-reset').click();return}
+    if(['y','s','p','sp','ot'].includes(k))F[k]=F[k].filter(x=>x!==+b.dataset.v);else if(k==='src')F.src='all';else F[k]='';syncInputs();changed()};
+  const side=$('#side'),scrim=$('#scrim');const openSide=o=>{side.classList.toggle('on',o);scrim.classList.toggle('on',o)};
+  $('#side-open').onclick=()=>openSide(true);$('#side-close').onclick=()=>openSide(false);scrim.onclick=()=>openSide(false);
+  addEventListener('keydown',e=>{if(e.key==='Escape')openSide(false)});$('#f-q').oninput=e=>{F.q=e.target.value;changed()};
   $('#f-min').oninput=e=>{F.min=e.target.value;changed()};$('#f-max').oninput=e=>{F.max=e.target.value;changed()};
   $('#f-reset').onclick=()=>{F=JSON.parse(JSON.stringify(DEF));F.s=[C.sec.indexOf('Practitioners')];syncInputs();changed()};
   const PD=['year','sec','prof','spec','ot','src','band','yrs','first','payee'];
