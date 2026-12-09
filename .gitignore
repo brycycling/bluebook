@@ -1,0 +1,4 @@
+.cache/
+parsed.json
+pdfs/
+__pycache__/

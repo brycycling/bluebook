@@ -1,0 +1,593 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>BC Blue Book Explorer</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Libre+Caslon+Text:wght@400;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a public-accounts analyst's workbench — exact, calm, quietly confident.
+   IDEA: the Blue Book itself, a government schedule of payments, turned into a working ledger.
+   PICTURE: the live pivot / distribution / trend figure, directly under the filters.
+   COLOUR and TYPE: white ground, ink, one deep teal for chrome, blue sequential for magnitude; Libre Caslon titles, Inter for data.
+   LAYOUT: title strip, filter row, KPI ledger line, tabbed workspace full width, notes and footer. */
+:root{color-scheme:light dark;
+--bg:light-dark(#ffffff,#0d1416);--panel:light-dark(#f5f7f7,#121c1f);--ink:light-dark(#14161a,#e7ecec);--mute:light-dark(#5a6168,#9aa7a9);
+--rule:light-dark(#dde2e4,#243338);--teal:light-dark(#0b5d63,#62c3c6);--tealbg:light-dark(#e6f1f1,#14292c);--heat:light-dark(#257de0,#338ced);
+--c1:light-dark(#257de0,#338ced);--c2:light-dark(#f47230,#e76624);--c3:light-dark(#00b894,#00a888);--c4:light-dark(#f2a600,#d28e05);
+--c5:light-dark(#ee7fac,#e24d8b);--c6:light-dark(#008a17,#0aac23);--c7:light-dark(#6a4ce2,#9887ef);--c8:light-dark(#ec4647,#eb6263)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 Inter,system-ui,sans-serif;overflow-x:clip;font-variant-numeric:tabular-nums}
+.band{padding:clamp(18px,3vw,36px) max(4vw,14px)}
+.wrap{max-width:1400px;margin:0 auto}
+h1,h2{font-family:"Libre Caslon Text",Georgia,serif;font-weight:400;line-height:1.08;text-wrap:balance;margin:0}
+button,select,input{font:inherit;color:inherit}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.top{border-bottom:1px solid var(--rule);padding-bottom:18px}
+.top h1{font-size:clamp(28px,4vw,44px)}
+.top p{margin:8px 0 0;color:var(--mute);max-width:80ch}
+#load{margin-top:10px;color:var(--teal);font-weight:500}
+</style>
+<header class="band top"><div class="wrap">
+  <h1>BC Blue Book explorer</h1>
+  <p>Medical Services Plan gross payments of $25,000 or more, from the published schedules for fiscal years 2011/12 to 2025/26. Filter, pivot, chart distributions and follow payees across years. Gross billings, not income.</p>
+  <div id="load">Loading payment schedules…</div>
+</div></header>
+
+<style>
+.filters{background:var(--panel);border-bottom:1px solid var(--rule);padding-top:14px;padding-bottom:14px}
+.frow{display:flex;flex-wrap:wrap;gap:10px 12px;align-items:end}
+.fld{display:flex;flex-direction:column;gap:3px}
+.fld>span{font-size:12.5px;color:var(--mute)}
+.ctl{min-height:40px;border:1px solid var(--rule);background:var(--bg);border-radius:6px;padding:7px 10px;font-size:15px}
+.ctl:focus-visible,.btn:focus-visible,.tab:focus-visible{outline:2px solid var(--teal);outline-offset:1px}
+input.ctl{width:9em}input.ctl.wide{width:14em}
+.ms{position:relative}
+.ms>button{min-width:9.5em;text-align:left;cursor:pointer;display:flex;justify-content:space-between;gap:8px}
+.ms>button::after{content:"▾";color:var(--mute)}
+.pop{position:absolute;z-index:30;top:calc(100% + 4px);left:0;width:min(320px,86vw);background:var(--bg);border:1px solid var(--rule);border-radius:8px;box-shadow:0 10px 30px rgba(0,0,0,.18);padding:8px;display:none}
+.pop.on{display:block}
+.pop input{width:100%;margin-bottom:6px}
+.pop .opts{max-height:300px;overflow:auto}
+.pop label{display:flex;gap:8px;align-items:center;padding:5px 4px;border-radius:4px;cursor:pointer;font-size:14px}
+.pop label:hover{background:var(--panel)}
+.pop .acts{display:flex;gap:6px;margin-bottom:6px}
+.btn{min-height:40px;border:1px solid var(--rule);background:var(--bg);border-radius:6px;padding:7px 12px;cursor:pointer;font-size:14px}
+.btn.sm{min-height:30px;padding:3px 9px;font-size:13px}
+.btn.pri{background:var(--teal);color:var(--bg);border-color:var(--teal)}
+.btn:hover{border-color:var(--teal)}
+#active{margin-top:10px;font-size:13px;color:var(--mute)}
+</style>
+<section class="band filters" aria-label="Filters"><div class="wrap">
+  <div class="frow" id="frow">
+    <div class="fld"><span>Fiscal years</span><div class="ms" id="f-y"></div></div>
+    <div class="fld"><span>Category</span><div class="ms" id="f-s"></div></div>
+    <div class="fld"><span>Profession</span><div class="ms" id="f-p"></div></div>
+    <div class="fld"><span>Specialty</span><div class="ms" id="f-sp"></div></div>
+    <div class="fld"><span>Specialty basis</span><select class="ctl" id="f-src">
+      <option value="all">Any (incl. unknown)</option><option value="known">Reported or inferred</option><option value="rep">Reported only (2025/26)</option></select></div>
+    <div class="fld"><span>Organization type</span><div class="ms" id="f-ot"></div></div>
+    <div class="fld"><span>Payee name contains</span><input class="ctl wide" id="f-q" type="search" placeholder="e.g. Chow, hospital"></div>
+    <div class="fld"><span>Min $</span><input class="ctl" id="f-min" type="number" inputmode="decimal" placeholder="25000"></div>
+    <div class="fld"><span>Max $</span><input class="ctl" id="f-max" type="number" inputmode="decimal" placeholder="any"></div>
+    <button class="btn" id="f-reset">Reset filters</button>
+  </div>
+  <div id="active"></div>
+</div></section>
+
+<style>
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(150px,45%),1fr));gap:0;border-bottom:1px solid var(--rule)}
+.kpi{padding:14px 16px;border-right:1px solid var(--rule)}
+.kpi:last-child{border-right:0}
+.kpi b{display:block;font-family:"Libre Caslon Text",Georgia,serif;font-weight:400;font-size:clamp(21px,2.4vw,28px);white-space:nowrap}
+.kpi span{font-size:12.5px;color:var(--mute)}
+</style>
+<section class="kpis wrap" id="kpis" aria-label="Summary of filtered rows"></section>
+
+<style>
+.tabs{display:flex;gap:2px;overflow-x:auto;border-bottom:1px solid var(--rule);margin-top:8px}
+.tab{flex:none;border:0;background:none;padding:12px 14px;min-height:44px;cursor:pointer;color:var(--mute);border-bottom:2px solid transparent;white-space:nowrap;font-weight:500}
+.tab[aria-selected=true]{color:var(--ink);border-bottom-color:var(--teal)}
+.view{display:none;padding-top:18px}.view.on{display:block}
+.opts{display:flex;flex-wrap:wrap;gap:10px 12px;align-items:end;margin-bottom:14px}
+.note{font-size:13px;color:var(--mute);margin:8px 0}
+.fig{position:relative;min-height:340px}
+.fig>svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+.scroll{overflow:auto}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{padding:6px 10px;border-bottom:1px solid var(--rule);text-align:right;white-space:nowrap}
+th{font-weight:600;font-size:13px;color:var(--mute);cursor:pointer;user-select:none;position:sticky;top:0;background:var(--bg);z-index:1}
+th:first-child,td:first-child{text-align:left;white-space:normal}
+th.sorted{color:var(--ink)}
+tr.tot td{font-weight:600;border-top:2px solid var(--ink)}
+td.lnk{color:var(--teal);cursor:pointer}td.lnk:hover{text-decoration:underline}
+.pivwrap{max-height:70vh}
+.split{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:28px}
+@media(max-width:900px){.split{grid-template-columns:minmax(0,1fr)}}
+.legend{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:13px;margin:4px 0 10px}
+.legend i{display:inline-block;width:14px;height:3px;border-radius:2px;vertical-align:middle;margin-right:6px}
+#tip{position:fixed;z-index:50;pointer-events:none;background:var(--bg);border:1px solid var(--rule);box-shadow:0 6px 20px rgba(0,0,0,.18);border-radius:6px;padding:7px 10px;font-size:13px;display:none;max-width:320px}
+#tip b{font-weight:600}
+.gridl{stroke:var(--rule)}.axt{fill:var(--mute);font-size:11.5px}
+.big{font-family:"Libre Caslon Text",Georgia,serif;font-size:30px}
+.sugg{border:1px solid var(--rule);border-radius:8px;max-height:280px;overflow:auto;margin-top:6px;display:none}
+.sugg div{padding:8px 10px;cursor:pointer;display:flex;justify-content:space-between;gap:12px;border-bottom:1px solid var(--rule)}
+.sugg div:hover{background:var(--panel)}
+.pager{display:flex;gap:8px;align-items:center;margin-top:10px;flex-wrap:wrap}
+em.inf{font-style:italic;color:var(--mute)}
+@media(max-width:600px){table{font-size:13px}th,td{padding:5px 6px}}
+</style>
+<main class="band" style="padding-top:0"><div class="wrap">
+  <nav class="tabs" role="tablist">
+    <button class="tab" role="tab" data-v="pivot">Pivot table</button>
+    <button class="tab" role="tab" data-v="distribution">Distribution</button>
+    <button class="tab" role="tab" data-v="compare">Compare groups</button>
+    <button class="tab" role="tab" data-v="trends">Trends</button>
+    <button class="tab" role="tab" data-v="records">Records</button>
+    <button class="tab" role="tab" data-v="payee">Payee history</button>
+    <button class="tab" role="tab" data-v="notes">About the data</button>
+  </nav>
+
+  <section class="view" id="v-pivot">
+    <div class="opts">
+      <div class="fld"><span>Rows</span><select class="ctl" id="p-r"></select></div>
+      <div class="fld"><span>Columns</span><select class="ctl" id="p-c"></select></div>
+      <div class="fld"><span>Value</span><select class="ctl" id="p-m"></select></div>
+      <div class="fld"><span>Show as</span><select class="ctl" id="p-d">
+        <option value="val">Value</option><option value="pctCol">% of column</option><option value="pctRow">% of row</option><option value="pctTot">% of grand total</option><option value="yoy">Change vs previous column</option></select></div>
+      <div class="fld"><span>Rows shown</span><select class="ctl" id="p-n"><option>25</option><option selected>100</option><option>500</option><option value="5000">All (max 5,000)</option></select></div>
+      <label class="fld"><span>Shading</span><select class="ctl" id="p-h"><option value="1">Heat map</option><option value="0">Off</option></select></label>
+      <button class="btn" id="p-copy">Copy as CSV</button>
+    </div>
+    <p class="note" id="p-note"></p>
+    <div class="scroll pivwrap" id="p-out"></div>
+  </section>
+
+  <section class="view" id="v-distribution">
+    <div class="opts">
+      <div class="fld"><span>Bins</span><select class="ctl" id="h-b"><option>20</option><option selected>40</option><option>80</option><option>120</option></select></div>
+      <div class="fld"><span>Amount scale</span><select class="ctl" id="h-s"><option value="lin">Linear</option><option value="log">Logarithmic</option></select></div>
+      <div class="fld"><span>Range</span><select class="ctl" id="h-r"><option value="p99">Up to 99th percentile</option><option value="all">Full range</option></select></div>
+      <div class="fld"><span>Bar height</span><select class="ctl" id="h-y"><option value="n">Count</option><option value="pct">% of rows</option><option value="sum">Dollars in bin</option></select></div>
+    </div>
+    <div class="split">
+      <div><h2 style="font-size:22px;margin-bottom:6px">Payment distribution</h2><p class="note" id="h-note"></p><div class="fig" id="h-fig" style="min-height:380px"></div></div>
+      <div>
+        <h2 style="font-size:22px;margin-bottom:6px">Percentiles</h2>
+        <div class="scroll"><table id="h-pct"></table></div>
+        <h2 style="font-size:19px;margin:22px 0 6px">Where does an amount rank?</h2>
+        <div class="frow"><input class="ctl wide" id="h-in" type="number" inputmode="decimal" placeholder="Amount, e.g. 350000"></div>
+        <p id="h-rank" class="note"></p>
+      </div>
+    </div>
+  </section>
+
+  <section class="view" id="v-compare">
+    <div class="opts">
+      <div class="fld"><span>Group by</span><select class="ctl" id="b-g"></select></div>
+      <div class="fld"><span>Sort by</span><select class="ctl" id="b-o"><option value="med">Median</option><option value="p90">90th percentile</option><option value="n">Count</option><option value="lab">Name</option></select></div>
+      <div class="fld"><span>Groups shown</span><select class="ctl" id="b-n"><option>15</option><option selected>30</option><option>60</option></select></div>
+      <div class="fld"><span>Minimum rows per group</span><select class="ctl" id="b-min"><option>5</option><option selected>10</option><option>30</option></select></div>
+      <div class="fld"><span>Amount scale</span><select class="ctl" id="b-s"><option value="lin">Linear</option><option value="log">Logarithmic</option></select></div>
+    </div>
+    <p class="note">Box spans the 25th–75th percentile, the dark tick is the median, whiskers run from the 10th to the 90th percentile.</p>
+    <div class="fig" id="b-fig"></div>
+  </section>
+
+  <section class="view" id="v-trends">
+    <div class="opts">
+      <div class="fld"><span>Series</span><select class="ctl" id="t-g"></select></div>
+      <div class="fld"><span>Value</span><select class="ctl" id="t-m"></select></div>
+      <div class="fld"><span>Scale</span><select class="ctl" id="t-i"><option value="abs">Actual values</option><option value="idx">Indexed (first year = 100)</option></select></div>
+      <div class="fld"><span>Series shown</span><select class="ctl" id="t-n"><option>3</option><option>5</option><option selected>8</option></select></div>
+    </div>
+    <div class="legend" id="t-leg"></div>
+    <div class="fig" id="t-fig" style="min-height:380px"></div>
+    <p class="note">Series are the largest groups by total paid.</p>
+    <div class="scroll" id="t-tab" style="margin-top:14px"></div>
+  </section>
+
+  <section class="view" id="v-records">
+    <div class="opts"><button class="btn" id="r-copy">Copy this page as CSV</button><span class="note" id="r-note"></span></div>
+    <div class="scroll"><table id="r-tab"></table></div>
+    <div class="pager"><button class="btn sm" id="r-prev">Previous</button><span id="r-pg" class="note"></span><button class="btn sm" id="r-next">Next</button></div>
+  </section>
+
+  <section class="view" id="v-payee">
+    <div class="fld"><span>Find a payee (practitioner or organization)</span><input class="ctl" style="width:min(460px,100%)" id="y-q" type="search" placeholder="Start typing a surname or organization"></div>
+    <div class="sugg" id="y-sugg"></div>
+    <div id="y-out" style="margin-top:18px"></div>
+  </section>
+
+  <section class="view" id="v-notes">
+    <div class="split">
+      <div>
+        <h2 style="font-size:24px;margin-bottom:10px">What these figures are</h2>
+        <p>Each fiscal year the Medical Services Commission publishes an unaudited schedule of gross MSP payments to every account receiving at least $25,000. Practitioners pay practice overhead out of these amounts, and some accounts pay for several practitioners, so <strong>no figure here is a net income</strong>.</p>
+        <p>Rows were extracted from the fifteen PDF schedules supplied. Every extracted dollar amount was matched against the PDF text, and each year's total was reconciled with its printed "Total Expenditures" (table at right). Small gaps in 2011/12 and 2016/17–2018/19 and a larger one in 2023/24 are differences inside the published documents themselves.</p>
+        <h2 style="font-size:20px;margin:18px 0 8px">Specialty</h2>
+        <p>Only the 2025/26 schedule groups practitioners by profession and specialty. For earlier years the specialty is <em class="inf">inferred</em> by matching the payee's name to the 2025/26 list (exact match after removing punctuation). Payees who left before 2025/26, or whose name appears twice in 2025/26, show as Unknown. Use "Specialty basis" to limit to reported or matched specialties; inferred specialties are shown in italics in records.</p>
+        <h2 style="font-size:20px;margin:18px 0 8px">Linking across years</h2>
+        <p>A payee is linked across years by name. Two people with an identical name will merge, and a name change will split one person in two. Organization types are a keyword classification of the organization's name.</p>
+      </div>
+      <div><h2 style="font-size:20px;margin-bottom:8px">Reconciliation by year</h2><div class="scroll"><table id="n-rec"></table></div></div>
+    </div>
+  </section>
+</div></main>
+
+<style>footer{border-top:1px solid var(--rule);color:var(--mute);font-size:13px}</style>
+<footer class="band"><div class="wrap">Source: Medical Services Commission, Financial Statement — Unaudited Schedule of Payments by the Medical Services Plan, fiscal years ending March 31, 2012–2026. © Bryan Chow 2026</div></footer>
+<div id="tip" role="status"></div>
+
+<script>
+{
+const $=s=>document.querySelector(s);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const SER=['--c1','--c2','--c3','--c4','--c5','--c6','--c7','--c8'].map(v=>`var(${v})`);
+const money=v=>(v<0?'-$':'$')+Math.round(Math.abs(v)).toLocaleString('en-CA');
+const short=v=>{const a=Math.abs(v),s=v<0?'-':'';if(a>=1e9)return s+'$'+(a/1e9).toFixed(a>=1e10?1:2)+'B';if(a>=1e6)return s+'$'+(a/1e6).toFixed(a>=1e7?1:2)+'M';if(a>=1e3)return s+'$'+Math.round(a/1e3)+'k';return s+'$'+Math.round(a)};
+const num=v=>Math.round(v).toLocaleString('en-CA');
+const ord=n=>n+(n%100>=11&&n%100<=13?'th':['th','st','nd','rd'][n%10]||'th');
+const pct=v=>(v*100).toFixed(Math.abs(v)<0.1?2:1)+'%';
+const tip=$('#tip');
+const showTip=(e,html)=>{tip.innerHTML=html;tip.style.display='block';const r=tip.getBoundingClientRect();let x=e.clientX+14,y=e.clientY+14;if(x+r.width>innerWidth-8)x=e.clientX-r.width-14;if(y+r.height>innerHeight-8)y=e.clientY-r.height-14;tip.style.left=Math.max(4,x)+'px';tip.style.top=Math.max(4,y)+'px'};
+const hideTip=()=>{tip.style.display='none'};
+let D,Y,C,names,lnames,N,cy,cn,cs,cp,csp,csrc,cot,amt,cpg,nyrs,nfirst,ntot;
+let idx=new Int32Array(0);
+const store={get(k,d){try{const v=localStorage.getItem('bbx-'+k);return v?JSON.parse(v):d}catch(e){return d}},set(k,v){try{localStorage.setItem('bbx-'+k,JSON.stringify(v))}catch(e){}}};
+
+/* ---------- loading ---------- */
+async function load(){
+  const res=await fetch('data.json');const rd=res.body.getReader();const parts=[];let got=0;
+  for(;;){const {done,value}=await rd.read();if(done)break;parts.push(value);got+=value.length;$('#load').textContent=`Loading payment schedules… ${(got/1048576).toFixed(1)} MB received`}
+  const buf=new Uint8Array(got);let o=0;for(const p of parts){buf.set(p,o);o+=p.length}
+  D=JSON.parse(new TextDecoder().decode(buf));
+}
+function prep(){
+  Y=D.years;C=D.cats;names=D.names;lnames=names.map(s=>s.toLowerCase());const c=D.cols;N=c.y.length;
+  cy=Int8Array.from(c.y);cn=Int32Array.from(c.n);cs=Int8Array.from(c.s);cp=Int8Array.from(c.p);csp=Int16Array.from(c.sp);csrc=Int8Array.from(c.src);cot=Int8Array.from(c.ot);
+  amt=new Float64Array(N);for(let i=0;i<N;i++)amt[i]=c.a[i]/100;cpg=Int16Array.from(c.pg);
+  nyrs=new Int8Array(names.length);nfirst=new Int8Array(names.length).fill(99);ntot=new Float64Array(names.length);
+  const seen=new Set();
+  for(let i=0;i<N;i++){const k=cn[i]*32+cy[i];if(!seen.has(k)){seen.add(k);nyrs[cn[i]]++}if(cy[i]<nfirst[cn[i]])nfirst[cn[i]]=cy[i];ntot[cn[i]]+=amt[i]}
+}
+
+/* ---------- stats ---------- */
+const sorted=arr=>{const f=Float64Array.from(arr);f.sort();return f};
+const q=(s,p)=>{if(!s.length)return NaN;const h=(s.length-1)*p,l=Math.floor(h);return s[l]+(s[Math.min(l+1,s.length-1)]-s[l])*(h-l)};
+const rankIn=(s,x)=>{let lo=0,hi=s.length;while(lo<hi){const m=(lo+hi)>>1;if(s[m]<x)lo=m+1;else hi=m}let e=lo;while(e<s.length&&s[e]===x)e++;return (lo+(e-lo)/2)/s.length};
+const MEAS={
+  sum:{l:'Total paid',add:1,f:r=>{let s=0;for(const i of r)s+=amt[i];return s}},
+  count:{l:'Number of rows',add:1,cnt:1,f:r=>r.length},
+  uniq:{l:'Unique payees',add:1,cnt:1,f:r=>{const s=new Set();for(const i of r)s.add(cn[i]);return s.size}},
+  mean:{l:'Mean',f:r=>{let s=0;for(const i of r)s+=amt[i];return r.length?s/r.length:NaN}},
+  median:{l:'Median',f:r=>q(sorted(r.map(i=>amt[i])),.5)},
+  p10:{l:'10th percentile',f:r=>q(sorted(r.map(i=>amt[i])),.1)},
+  p25:{l:'25th percentile',f:r=>q(sorted(r.map(i=>amt[i])),.25)},
+  p75:{l:'75th percentile',f:r=>q(sorted(r.map(i=>amt[i])),.75)},
+  p90:{l:'90th percentile',f:r=>q(sorted(r.map(i=>amt[i])),.9)},
+  p99:{l:'99th percentile',f:r=>q(sorted(r.map(i=>amt[i])),.99)},
+  min:{l:'Minimum',f:r=>{let m=Infinity;for(const i of r)m=Math.min(m,amt[i]);return r.length?m:NaN}},
+  max:{l:'Maximum',f:r=>{let m=-Infinity;for(const i of r)m=Math.max(m,amt[i]);return r.length?m:NaN}},
+  sd:{l:'Standard deviation',f:r=>{const n=r.length;if(n<2)return NaN;let s=0,ss=0;for(const i of r){s+=amt[i];ss+=amt[i]*amt[i]}return Math.sqrt(Math.max(0,(ss-s*s/n)/(n-1)))}},
+};
+const fmtM=(m,v)=>Number.isNaN(v)?'—':MEAS[m].cnt?num(v):money(v);
+const shortM=(m,v)=>MEAS[m].cnt?num(v):short(v);
+
+/* ---------- dimensions ---------- */
+const BANDS=[[-Infinity,0,'Below $0'],[0,50e3,'Under $50k'],[50e3,100e3,'$50k–100k'],[100e3,200e3,'$100k–200k'],[200e3,300e3,'$200k–300k'],[300e3,400e3,'$300k–400k'],[400e3,500e3,'$400k–500k'],[500e3,750e3,'$500k–750k'],[750e3,1e6,'$750k–1M'],[1e6,2e6,'$1M–2M'],[2e6,Infinity,'$2M and over']];
+const band=v=>{for(let k=0;k<BANDS.length;k++)if(v<BANDS[k][1])return k;return BANDS.length-1};
+const SRC=['Unknown / not applicable','Reported (2025/26)','Inferred from 2025/26'];
+const DIMS={
+  none:{l:'(none)',g:()=>0,lab:()=>'All rows',ord:k=>k},
+  year:{l:'Fiscal year',g:i=>cy[i],lab:k=>Y[k].label,ord:k=>k},
+  sec:{l:'Category',g:i=>cs[i],lab:k=>C.sec[k],ord:k=>k},
+  prof:{l:'Profession',g:i=>cp[i],lab:k=>C.prof[k],ord:null},
+  spec:{l:'Specialty',g:i=>csp[i],lab:k=>C.spec[k],ord:null},
+  ot:{l:'Organization type',g:i=>cot[i],lab:k=>C.otype[k],ord:null},
+  src:{l:'Specialty basis',g:i=>csrc[i],lab:k=>SRC[k],ord:k=>k},
+  band:{l:'Amount band',g:i=>band(amt[i]),lab:k=>BANDS[k][2],ord:k=>k},
+  yrs:{l:'Years present (of 15)',g:i=>nyrs[cn[i]],lab:k=>k+(k==1?' year':' years'),ord:k=>k},
+  first:{l:'First year in schedule',g:i=>nfirst[cn[i]],lab:k=>Y[k].label,ord:k=>k},
+  payee:{l:'Payee',g:i=>cn[i],lab:k=>names[k],ord:null},
+};
+function fillSel(el,obj,keys,val){el.innerHTML=keys.map(k=>`<option value="${k}">${esc(obj[k].l)}</option>`).join('');el.value=val}
+
+/* ---------- filters ---------- */
+const DEF={y:[],s:null,p:[],sp:[],ot:[],src:'all',q:'',min:'',max:''};
+let F;
+const MS={};
+function msel(id,opts,key,label){
+  const host=$('#'+id);host.innerHTML=`<button class="ctl" type="button" aria-haspopup="true"></button><div class="pop"><input class="ctl" type="search" placeholder="Search"><div class="acts"><button class="btn sm" data-a="all" type="button">All</button><button class="btn sm" data-a="none" type="button">Clear</button></div><div class="opts"></div></div>`;
+  const b=host.querySelector('button'),pop=host.querySelector('.pop'),inp=pop.querySelector('input'),box=pop.querySelector('.opts');
+  const paint=()=>{const s=F[key];b.textContent=!s.length?'All':s.length==1?opts.find(o=>o.v===s[0])?.l||'1 selected':s.length+' selected';
+    const t=inp.value.toLowerCase();box.innerHTML=opts.filter(o=>!t||o.l.toLowerCase().includes(t)).map(o=>`<label><input type="checkbox" value="${o.v}" ${s.includes(o.v)?'checked':''}> ${esc(o.l)}</label>`).join('')};
+  b.onclick=e=>{e.stopPropagation();const on=!pop.classList.contains('on');document.querySelectorAll('.pop.on').forEach(p=>p.classList.remove('on'));if(on){pop.classList.add('on');inp.value='';paint();inp.focus()}};
+  pop.onclick=e=>e.stopPropagation();
+  inp.oninput=paint;
+  box.onchange=e=>{const v=+e.target.value;const s=F[key];const k=s.indexOf(v);if(e.target.checked&&k<0)s.push(v);if(!e.target.checked&&k>=0)s.splice(k,1);paint();changed()};
+  pop.querySelector('.acts').onclick=e=>{const a=e.target.dataset.a;if(!a)return;const t=inp.value.toLowerCase();F[key]=a=='none'?[]:opts.filter(o=>!t||o.l.toLowerCase().includes(t)).map(o=>o.v);paint();changed()};
+  MS[key]={paint};paint();
+}
+document.addEventListener('click',()=>document.querySelectorAll('.pop.on').forEach(p=>p.classList.remove('on')));
+document.addEventListener('keydown',e=>{if(e.key==='Escape')document.querySelectorAll('.pop.on').forEach(p=>p.classList.remove('on'))});
+
+let qMatch=null,qLast=null;
+function applyFilter(){
+  const ys=F.y.length?new Set(F.y):null,ss=F.s.length?new Set(F.s):null,ps=F.p.length?new Set(F.p):null,sps=F.sp.length?new Set(F.sp):null,os=F.ot.length?new Set(F.ot):null;
+  const qq=F.q.trim().toLowerCase();
+  if(qq!==qLast){qLast=qq;qMatch=null;if(qq){const toks=qq.split(/\s+/);qMatch=new Uint8Array(names.length);for(let k=0;k<names.length;k++)qMatch[k]=toks.every(t=>lnames[k].includes(t))?1:0}}
+  const mn=F.min===''?-Infinity:+F.min,mx=F.max===''?Infinity:+F.max,src=F.src;
+  const out=new Int32Array(N);let n=0;
+  for(let i=0;i<N;i++){
+    if(ys&&!ys.has(cy[i]))continue;if(ss&&!ss.has(cs[i]))continue;if(ps&&!ps.has(cp[i]))continue;if(sps&&!sps.has(csp[i]))continue;if(os&&!os.has(cot[i]))continue;
+    if(src==='known'&&csrc[i]===0)continue;if(src==='rep'&&csrc[i]!==1)continue;
+    if(qMatch&&!qMatch[cn[i]])continue;const v=amt[i];if(v<mn||v>mx)continue;out[n++]=i}
+  idx=out.slice(0,n);
+}
+let tmr;
+function changed(){clearTimeout(tmr);tmr=setTimeout(()=>{store.set('f',F);run()},60)}
+function syncInputs(){$('#f-src').value=F.src;$('#f-q').value=F.q;$('#f-min').value=F.min;$('#f-max').value=F.max;Object.values(MS).forEach(m=>m.paint())}
+function activeText(){const p=[];const L=(k,arr,f)=>{if(arr.length)p.push(k+': '+(arr.length>3?arr.length+' selected':arr.map(f).join(', ')))};
+  L('Years',F.y,k=>Y[k].label);L('Category',F.s,k=>C.sec[k]);L('Profession',F.p,k=>C.prof[k]);L('Specialty',F.sp,k=>C.spec[k]);L('Org type',F.ot,k=>C.otype[k]);
+  if(F.src!=='all')p.push($('#f-src').selectedOptions[0].text);if(F.q)p.push(`name contains "${F.q}"`);if(F.min!=='')p.push('≥ '+money(+F.min));if(F.max!=='')p.push('≤ '+money(+F.max));
+  $('#active').textContent=p.length?'Showing '+p.join(' · '):'Showing all rows'}
+
+/* ---------- KPIs ---------- */
+function kpis(){
+  const a=sorted(Array.from(idx,i=>amt[i]));let s=0;for(const v of a)s+=v;const u=new Set();for(const i of idx)u.add(cn[i]);
+  const K=[['Rows',num(idx.length)],['Unique payees',num(u.size)],['Total paid',short(s)],['Median',a.length?money(q(a,.5)):'—'],['Mean',a.length?money(s/a.length):'—'],['90th percentile',a.length?money(q(a,.9)):'—']];
+  $('#kpis').innerHTML=K.map(([l,v])=>`<div class="kpi"><b>${v}</b><span>${l}</span></div>`).join('');
+}
+
+/* ---------- figure helper ---------- */
+function fig(el,draw){let svg=el.querySelector('svg');if(!svg){svg=document.createElementNS('http://www.w3.org/2000/svg','svg');el.appendChild(svg);new ResizeObserver(()=>{if(el.offsetParent)el._d&&el._d()}).observe(el)}el._d=()=>draw(svg,el.clientWidth,el.clientHeight);el._d()}
+const ticks=(lo,hi,n)=>{const span=hi-lo;if(!(span>0))return [lo];const step0=span/n,mag=10**Math.floor(Math.log10(step0)),err=step0/mag,step=mag*(err>=7.5?10:err>=3.5?5:err>=1.5?2:1);const t=[];for(let v=Math.ceil(lo/step)*step;v<=hi+step*1e-9;v+=step)t.push(+v.toPrecision(12));return t};
+const nice=(lo,hi,n)=>{const t=ticks(lo,hi,n);if(t.length<2)return hi;const st=t[1]-t[0];return t[t.length-1]<hi-1e-9?t[t.length-1]+st:t[t.length-1]};
+const logTicks=(lo,hi)=>{const t=[];for(let e=Math.floor(Math.log10(lo));e<=Math.ceil(Math.log10(hi));e++)for(const m of [1,2,5]){const v=m*10**e;if(v>=lo&&v<=hi)t.push(v)}return t};
+
+/* ---------- pivot ---------- */
+let pSort={by:'auto',dir:-1},lastCSV='';
+function pivot(){
+  const rd=$('#p-r').value,cd=$('#p-c').value,m=$('#p-m').value;let dm=$('#p-d').value;const R=DIMS[rd],Cc=DIMS[cd],M=MEAS[m];
+  if(!M.add&&dm!=='val'&&dm!=='yoy'){dm='val'}
+  const cells=new Map(),rows=new Map(),cols=new Map();
+  for(const i of idx){const r=R.g(i),c=Cc.g(i);let k=r*4096+c;
+    (cells.get(k)||cells.set(k,[]).get(k)).push(i);(rows.get(r)||rows.set(r,[]).get(r)).push(i);(cols.get(c)||cols.set(c,[]).get(c)).push(i)}
+  const ordOf=(d,k)=>d.ord?d.ord(k):d.lab(k);
+  let ck=[...cols.keys()];ck.sort((a,b)=>{const x=ordOf(Cc,a),y=ordOf(Cc,b);return typeof x==='number'?x-y:String(x).localeCompare(y)});
+  if(ck.length>60){$('#p-note').textContent=`Columns limited to the first 60 of ${ck.length}; choose a column field with fewer values.`;ck=ck.slice(0,60)}else $('#p-note').textContent='';
+  const multi=cd!=='none';
+  const rv=new Map();for(const [r,a] of rows)rv.set(r,M.f(a));
+  const cv=new Map();for(const [c,a] of cols)cv.set(c,M.f(a));
+  const gv=M.f(idx);
+  const val=(r,c)=>{const a=cells.get(r*4096+c);return a?M.f(a):NaN};
+  let rk=[...rows.keys()];const cache=new Map();const V=(r,c)=>{const k=r*4096+c;if(!cache.has(k))cache.set(k,val(r,c));return cache.get(k)};
+  const by=pSort.by==='auto'?(R.ord&&rd!=='payee'?'label':'total'):pSort.by;const dir=pSort.by==='auto'?(by==='label'?1:-1):pSort.dir;
+  rk.sort((a,b)=>{let x,y;if(by==='label'){x=ordOf(R,a);y=ordOf(R,b);return dir*(typeof x==='number'?x-y:String(x).localeCompare(y))}
+    if(by==='total'){x=rv.get(a);y=rv.get(b)}else{x=V(a,+by);y=V(b,+by)}x=Number.isNaN(x)?-Infinity:x;y=Number.isNaN(y)?-Infinity:y;return dir*(x-y)});
+  const lim=+$('#p-n').value,total=rk.length;rk=rk.slice(0,lim);
+  const disp=(r,c,v,isRowTot,isColTot)=>{if(Number.isNaN(v))return NaN;
+    if(dm==='pctCol')return v/(isColTot?gv:cv.get(c));if(dm==='pctRow')return v/(isRowTot?gv:rv.get(r));if(dm==='pctTot')return v/gv;return v};
+  const fmtD=v=>Number.isNaN(v)||!Number.isFinite(v)?'—':dm==='val'||dm==='yoy'?fmtM(m,v):pct(v);
+  // heat range
+  let hmax=0;const heat=$('#p-h').value==='1';
+  const bodyVal=(r,c)=>{let v=V(r,c);if(dm==='yoy'){const j=ck.indexOf(c);if(j<1)return NaN;const p=V(r,ck[j-1]);return Number.isNaN(v)||Number.isNaN(p)||p===0?NaN:(v-p)/Math.abs(p)}return disp(r,c,v)};
+  if(heat&&dm!=='yoy')for(const r of rk)for(const c of ck){const v=bodyVal(r,c);if(Number.isFinite(v))hmax=Math.max(hmax,Math.abs(v))}
+  const shade=v=>{if(!heat||!Number.isFinite(v))return '';if(dm==='yoy'){const a=Math.min(1,Math.abs(v)/0.25)*38;return `background:color-mix(in srgb,${v>=0?'var(--c1)':'var(--c8)'} ${a.toFixed(0)}%,transparent)`}const a=hmax?Math.abs(v)/hmax*45:0;return `background:color-mix(in srgb,var(--heat) ${a.toFixed(0)}%,transparent)`};
+  const clickable=['year','sec','prof','spec','ot','payee'].includes(rd);
+  const th=(k,t)=>`<th data-k="${k}" class="${(pSort.by===k||(pSort.by==='auto'&&k===by))?'sorted':''}">${esc(t)}${(pSort.by===k||(pSort.by==='auto'&&k===by))?(dir>0?' ▲':' ▼'):''}</th>`;
+  let h=`<table><thead><tr>${th('label',R.l)}${multi?ck.map(c=>th(String(c),Cc.lab(c))).join(''):''}${th('total',multi?'Total':M.l)}</tr></thead><tbody>`;
+  const csv=[[R.l,...(multi?ck.map(c=>Cc.lab(c)):[]),multi?'Total':M.l]];
+  for(const r of rk){const lab=R.lab(r);const line=[lab];
+    h+=`<tr><td class="${clickable?'lnk':''}" data-r="${r}">${esc(lab)}</td>`;
+    if(multi)for(const c of ck){const v=bodyVal(r,c);line.push(Number.isFinite(v)?(dm==='val'?v.toFixed(2):v.toFixed(4)):'');h+=`<td style="${shade(v)}">${dm==='yoy'?(Number.isFinite(v)?(v>=0?'+':'')+pct(v):'—'):fmtD(v)}</td>`}
+    const tv=dm==='yoy'?rv.get(r):disp(r,null,rv.get(r),false,true);line.push(Number.isFinite(tv)?tv.toFixed(2):'');
+    h+=`<td><b>${dm==='yoy'?fmtM(m,tv):fmtD(tv)}</b></td></tr>`;csv.push(line)}
+  if(multi||rk.length>1){h+=`<tr class="tot"><td>Total (all ${num(total)} rows of the table)</td>`;
+    if(multi)for(const c of ck){const v=dm==='yoy'?cv.get(c):disp(null,c,cv.get(c),true,false);h+=`<td>${dm==='yoy'?fmtM(m,v):fmtD(v)}</td>`}
+    h+=`<td>${dm==='yoy'||dm==='val'?fmtM(m,gv):'100%'}</td></tr>`}
+  h+='</tbody></table>';
+  if(total>lim)h+=`<p class="note">Showing ${num(lim)} of ${num(total)} rows.</p>`;
+  if(!M.add&&$('#p-d').value!=='val'&&$('#p-d').value!=='yoy')h=`<p class="note">Percent views apply to totals and counts; showing values for ${esc(M.l.toLowerCase())}.</p>`+h;
+  $('#p-out').innerHTML=idx.length?h:'<p class="note">No rows match the filters.</p>';
+  lastCSV=csv.map(l=>l.map(x=>/[",\n]/.test(x)?`"${String(x).replace(/"/g,'""')}"`:x).join(',')).join('\n');
+  $('#p-out').querySelectorAll('th').forEach(t=>t.onclick=()=>{const k=t.dataset.k;if(pSort.by===k)pSort.dir*=-1;else{pSort={by:k,dir:k==='label'?1:-1}}pivot()});
+  if(clickable)$('#p-out').querySelectorAll('td.lnk').forEach(t=>t.onclick=()=>drill(rd,+t.dataset.r));
+}
+function drill(d,k){
+  if(d==='payee'){openPayee(k);return}
+  const map={year:'y',sec:'s',prof:'p',spec:'sp',ot:'ot'};F[map[d]]=[k];syncInputs();changed();
+}
+
+/* ---------- distribution ---------- */
+function hist(){
+  const vals=sorted(Array.from(idx,i=>amt[i]));const n=vals.length;
+  const pts=[.01,.05,.1,.25,.5,.75,.9,.95,.99];
+  $('#h-pct').innerHTML=n?`<thead><tr><th>Percentile</th><th>Amount</th></tr></thead><tbody>`+pts.map(p=>`<tr><td>${ord(Math.round(p*100))}</td><td>${money(q(vals,p))}</td></tr>`).join('')+`<tr><td>Minimum</td><td>${money(vals[0])}</td></tr><tr><td>Maximum</td><td>${money(vals[n-1])}</td></tr></tbody>`:'';
+  rankCalc(vals);
+  const log=$('#h-s').value==='log',nb=+$('#h-b').value,ym=$('#h-y').value;
+  let v=log?vals.filter(x=>x>0):vals;
+  let lo=v.length?v[0]:0,hi=v.length?($('#h-r').value==='p99'?q(v,.99):v[v.length-1]):1;if(!log)lo=Math.min(lo,0)<0?lo:Math.max(0,Math.floor(lo/25000)*25000);
+  const T=log?[Math.log10(Math.max(lo,1)),Math.log10(hi)]:[lo,hi];const w=(T[1]-T[0])/nb||1;
+  const bins=Array.from({length:nb},(_,k)=>({a:T[0]+k*w,b:T[0]+(k+1)*w,n:0,s:0}));let over=0;
+  for(const x of v){const t=log?Math.log10(x):x;if(t>T[1]){over++;continue}let k=Math.floor((t-T[0])/w);if(k>=nb)k=nb-1;if(k<0)k=0;bins[k].n++;bins[k].s+=x}
+  const X=t=>log?10**t:t;
+  $('#h-note').textContent=n?`${num(n)} rows${log&&v.length<n?` (${num(n-v.length)} zero or negative rows left out on the log scale)`:''}${over?`; ${num(over)} rows above ${money(hi)} not drawn`:''}.`:'No rows match the filters.';
+  const mk=[[.25,'P25'],[.5,'Median'],[.75,'P75'],[.9,'P90']].map(([p,l])=>[q(vals,p),l]);
+  fig($('#h-fig'),(svg,W,H)=>{
+    if(!n){svg.innerHTML='';return}
+    const m={l:W<520?44:62,r:14,t:34,b:30},iw=W-m.l-m.r,ih=H-m.t-m.b;
+    const yv=b=>ym==='n'?b.n:ym==='pct'?b.n/n:b.s;const ymax=nice(0,Math.max(...bins.map(yv))||1,5);
+    const sx=t=>m.l+(t-T[0])/(T[1]-T[0]||1)*iw,sy=y=>m.t+ih-y/ymax*ih;
+    const yt=ticks(0,ymax,5),xt=log?logTicks(X(T[0]),X(T[1])).map(Math.log10):ticks(T[0],T[1],W<520?4:8);
+    let s=yt.map(t=>`<line class="gridl" x1="${m.l}" x2="${W-m.r}" y1="${sy(t)}" y2="${sy(t)}"/><text class="axt" x="${m.l-6}" y="${sy(t)+4}" text-anchor="end">${ym==='pct'?(t*100).toFixed(t*100<1?1:0)+'%':ym==='sum'?short(t):num(t)}</text>`).join('');
+    s+=xt.map(t=>`<text class="axt" x="${sx(t)}" y="${H-10}" text-anchor="middle">${short(X(t))}</text>`).join('');
+    s+=bins.map((b,k)=>{const x0=sx(b.a)+1,x1=sx(b.b)-1,y=sy(yv(b));return `<rect data-k="${k}" x="${x0}" y="${y}" width="${Math.max(1,x1-x0)}" height="${Math.max(0,m.t+ih-y)}" rx="2" fill="var(--c1)"/>`}).join('');
+    s+=mk.map(([vv,l],j)=>{const t=log?Math.log10(Math.max(vv,1)):vv;if(t<T[0]||t>T[1])return '';const x=sx(t);return `<line x1="${x}" x2="${x}" y1="${m.t-4}" y2="${m.t+ih}" stroke="var(--ink)" stroke-dasharray="3 3" stroke-width="1"/><text x="${x}" y="${m.t-8-(j%2)*13}" text-anchor="middle" font-size="11.5" fill="var(--ink)">${l} ${short(vv)}</text>`}).join('');
+    s+=bins.map((b,k)=>`<rect data-k="${k}" x="${sx(b.a)}" y="${m.t}" width="${Math.max(1,sx(b.b)-sx(b.a))}" height="${ih}" fill="transparent"/>`).join('');
+    svg.innerHTML=s;
+    svg.onmousemove=e=>{const k=e.target.dataset?.k;if(k===undefined){hideTip();return}const b=bins[+k];showTip(e,`<b>${short(X(b.a))} – ${short(X(b.b))}</b><br>${num(b.n)} rows (${pct(b.n/n)})<br>${short(b.s)} paid in this range`)};
+    svg.onmouseleave=hideTip;
+  });
+}
+let rankVals=null;
+function rankCalc(v){if(v)rankVals=v;const x=+$('#h-in').value;const o=$('#h-rank');if(!$('#h-in').value||!rankVals||!rankVals.length){o.textContent='Type an amount to see its percentile rank within the filtered rows.';return}
+  const r=rankIn(rankVals,x);o.innerHTML=`<span class="big">${ord(Math.round(r*100))} percentile</span><br>${money(x)} is above ${pct(r)} of the ${num(rankVals.length)} filtered rows.`}
+
+/* ---------- compare (box plots) ---------- */
+function boxes(){
+  const g=$('#b-g').value,G=DIMS[g],o=$('#b-o').value,lim=+$('#b-n').value,minN=+$('#b-min').value,log=$('#b-s').value==='log';
+  const m=new Map();for(const i of idx){const k=G.g(i);(m.get(k)||m.set(k,[]).get(k)).push(amt[i])}
+  let gs=[...m].filter(([k,a])=>a.length>=minN).map(([k,a])=>{const s=sorted(a);return {k,l:G.lab(k),n:s.length,p10:q(s,.1),p25:q(s,.25),med:q(s,.5),p75:q(s,.75),p90:q(s,.9),mean:s.reduce((x,y)=>x+y,0)/s.length}});
+  gs.sort((a,b)=>o==='lab'?String(a.l).localeCompare(b.l):b[o]-a[o]);const tot=gs.length;gs=gs.slice(0,lim);
+  const el=$('#b-fig');el.style.height=Math.max(160,gs.length*30+50)+'px';
+  fig(el,(svg,W,H)=>{
+    if(!gs.length){svg.innerHTML=`<text x="0" y="20" class="axt">No group has at least ${minN} rows under these filters.</text>`;return}
+    const lw=Math.min(W*0.38,230),m={l:lw,r:16,t:8,b:26},iw=W-m.l-m.r;
+    let lo=Math.min(...gs.map(d=>d.p10)),hi=Math.max(...gs.map(d=>d.p90));if(log)lo=Math.max(lo,1e4);else lo=Math.min(0,lo);
+    const sx=log?v=>m.l+(Math.log10(Math.max(v,lo))-Math.log10(lo))/(Math.log10(hi)-Math.log10(lo)||1)*iw:v=>m.l+(v-lo)/(hi-lo||1)*iw;
+    const xt=log?logTicks(lo,hi):ticks(lo,hi,W<520?4:7);
+    let s=xt.map(t=>`<line class="gridl" x1="${sx(t)}" x2="${sx(t)}" y1="${m.t}" y2="${H-m.b}"/><text class="axt" x="${sx(t)}" y="${H-8}" text-anchor="middle">${short(t)}</text>`).join('');
+    gs.forEach((d,j)=>{const y=m.t+j*30+15;const lab=d.l.length>(W<520?22:34)?d.l.slice(0,W<520?21:33)+'…':d.l;
+      s+=`<text x="${m.l-10}" y="${y+4}" text-anchor="end" font-size="13" fill="var(--ink)">${esc(lab)}</text>
+      <line x1="${sx(d.p10)}" x2="${sx(d.p90)}" y1="${y}" y2="${y}" stroke="var(--c1)" stroke-width="2"/>
+      <rect x="${sx(d.p25)}" y="${y-9}" width="${Math.max(2,sx(d.p75)-sx(d.p25))}" height="18" rx="3" fill="color-mix(in srgb,var(--c1) 30%,var(--bg))" stroke="var(--c1)" stroke-width="1.5"/>
+      <line x1="${sx(d.med)}" x2="${sx(d.med)}" y1="${y-9}" y2="${y+9}" stroke="var(--ink)" stroke-width="2.5"/>
+      <rect data-j="${j}" x="0" y="${y-15}" width="${W}" height="30" fill="transparent"/>`});
+    svg.innerHTML=s;
+    svg.onmousemove=e=>{const j=e.target.dataset?.j;if(j===undefined){hideTip();return}const d=gs[+j];showTip(e,`<b>${esc(d.l)}</b> · ${num(d.n)} rows<br>Median ${money(d.med)} · mean ${money(d.mean)}<br>P25–P75 ${short(d.p25)} – ${short(d.p75)}<br>P10–P90 ${short(d.p10)} – ${short(d.p90)}`)};
+    svg.onmouseleave=hideTip;
+  });
+}
+
+/* ---------- trends ---------- */
+function trends(){
+  const g=$('#t-g').value,G=DIMS[g],mk=$('#t-m').value,M=MEAS[mk],idxd=$('#t-i').value==='idx',lim=+$('#t-n').value;
+  const by=new Map();for(const i of idx){const k=G.g(i);(by.get(k)||by.set(k,[]).get(k)).push(i)}
+  let ser=[...by].map(([k,a])=>{let s=0;for(const i of a)s+=amt[i];return {k,l:G.lab(k),a,s}}).sort((a,b)=>b.s-a.s);const more=ser.length-lim;ser=ser.slice(0,lim);
+  const ys=[...new Set(Array.from(idx,i=>cy[i]))].sort((a,b)=>a-b);
+  ser.forEach((S,j)=>{const py=new Map();for(const i of S.a){(py.get(cy[i])||py.set(cy[i],[]).get(cy[i])).push(i)}S.c=SER[j];S.v=ys.map(y=>py.has(y)?M.f(py.get(y)):NaN);if(idxd){const b=S.v.find(v=>!Number.isNaN(v));S.d=S.v.map(v=>Number.isNaN(v)||!b?NaN:v/b*100)}else S.d=S.v});
+  $('#t-leg').innerHTML=ser.length>1?ser.map(S=>`<span><i style="background:${S.c}"></i>${esc(S.l)}</span>`).join('')+(more>0?`<span class="note">+ ${more} smaller series not drawn</span>`:''):'';
+  const fys=ys.map(y=>Y[y].fy);
+  fig($('#t-fig'),(svg,W,H)=>{
+    if(!ys.length){svg.innerHTML='';return}
+    const direct=ser.length<=4&&ser.length>1&&W>620;const m={l:W<520?48:66,r:direct?150:18,t:14,b:30},iw=W-m.l-m.r,ih=H-m.t-m.b;
+    const all=ser.flatMap(S=>S.d).filter(Number.isFinite);let lo=Math.min(0,...all),hi=Math.max(...all,1);if(idxd){lo=Math.min(...all,100);lo=Math.max(0,lo-10)}hi=nice(lo,hi,5);
+    const x0=fys[0],x1=fys[fys.length-1];const sx=f=>m.l+(x1===x0?iw/2:(f-x0)/(x1-x0)*iw),sy=v=>m.t+ih-(v-lo)/(hi-lo||1)*ih;
+    const fv=v=>idxd?v.toFixed(0):shortM(mk,v);
+    let s=ticks(lo,hi,5).map(t=>`<line class="gridl" x1="${m.l}" x2="${m.l+iw}" y1="${sy(t)}" y2="${sy(t)}"/><text class="axt" x="${m.l-6}" y="${sy(t)+4}" text-anchor="end">${fv(t)}</text>`).join('');
+    s+=fys.map((f,j)=>(W<520&&j%2)?'':`<text class="axt" x="${sx(f)}" y="${H-10}" text-anchor="middle">${W<700?"'"+String(f).slice(2):Y[ys[j]].label}</text>`).join('');
+    const labs=[];
+    ser.forEach(S=>{for(let j=1;j<ys.length;j++){const a=S.d[j-1],b=S.d[j];if(!Number.isFinite(a)||!Number.isFinite(b))continue;const gap=fys[j]-fys[j-1]>1;s+=`<line x1="${sx(fys[j-1])}" y1="${sy(a)}" x2="${sx(fys[j])}" y2="${sy(b)}" stroke="${S.c}" stroke-width="2" ${gap?'stroke-dasharray="4 4"':''} stroke-linecap="round"/>`}
+      S.d.forEach((v,j)=>{if(Number.isFinite(v))s+=`<circle cx="${sx(fys[j])}" cy="${sy(v)}" r="3.5" fill="${S.c}" stroke="var(--bg)" stroke-width="2"/>`});
+      const lj=S.d.map(Number.isFinite).lastIndexOf(true);if(direct&&lj>=0)labs.push({y:sy(S.d[lj]),x:sx(fys[lj]),l:S.l})});
+    labs.sort((a,b)=>a.y-b.y);for(let j=1;j<labs.length;j++)if(labs[j].y-labs[j-1].y<15)labs[j].y=labs[j-1].y+15;
+    s+=labs.map(L=>`<text x="${L.x+10}" y="${L.y+4}" font-size="12.5" fill="var(--ink)">${esc(L.l.length>20?L.l.slice(0,19)+'…':L.l)}</text>`).join('');
+    s+=`<line id="t-x" y1="${m.t}" y2="${m.t+ih}" stroke="var(--mute)" stroke-width="1" visibility="hidden"/><rect x="${m.l}" y="${m.t}" width="${iw}" height="${ih}" fill="transparent" id="t-hit"/>`;
+    svg.innerHTML=s;const cross=svg.querySelector('#t-x');
+    svg.querySelector('#t-hit').onmousemove=e=>{const r=svg.getBoundingClientRect();const px=e.clientX-r.left;let j=0,b=1e9;fys.forEach((f,k)=>{const d=Math.abs(sx(f)-px);if(d<b){b=d;j=k}});
+      cross.setAttribute('x1',sx(fys[j]));cross.setAttribute('x2',sx(fys[j]));cross.setAttribute('visibility','visible');
+      showTip(e,`<b>${Y[ys[j]].label}</b><br>`+ser.map(S=>`<span style="color:${S.c}">●</span> ${esc(S.l)}: ${Number.isFinite(S.d[j])?(idxd?S.d[j].toFixed(1):fmtM(mk,S.d[j])):'—'}`).join('<br>'))};
+    svg.querySelector('#t-hit').onmouseleave=()=>{hideTip();cross.setAttribute('visibility','hidden')};
+  });
+  $('#t-tab').innerHTML=ser.length?`<table><thead><tr><th>${esc(G.l==='(none)'?'Series':G.l)}</th>${ys.map(y=>`<th>${Y[y].label}</th>`).join('')}</tr></thead><tbody>${ser.map(S=>`<tr><td>${esc(S.l)}</td>${S.d.map(v=>`<td>${Number.isFinite(v)?(idxd?v.toFixed(1):fmtM(mk,v)):'—'}</td>`).join('')}</tr>`).join('')}</tbody></table>`:'';
+}
+
+/* ---------- records ---------- */
+let rSort={k:'amt',dir:-1},rPage=0,rOrder=null,pctCache=new Map();
+function grpSorted(y,sp){const k=y*1000+sp;if(!pctCache.has(k)){const a=[];for(let i=0;i<N;i++)if(cy[i]===y&&csp[i]===sp)a.push(amt[i]);pctCache.set(k,sorted(a))}return pctCache.get(k)}
+const RCOLS=[['fy','Year',i=>cy[i]],['name','Payee',i=>lnames[cn[i]]],['sec','Category',i=>C.sec[cs[i]]],['spec','Specialty',i=>C.spec[csp[i]]],['amt','Amount',i=>amt[i]],['pct','Pct. in specialty & year',null],['pg','PDF page',i=>cpg[i]]];
+function records(reset){
+  if(reset||!rOrder){const col=RCOLS.find(c=>c[0]===rSort.k);const g=col[2]||(i=>amt[i]);rOrder=Array.from(idx);rOrder.sort((a,b)=>{const x=g(a),y=g(b);return rSort.dir*(x<y?-1:x>y?1:0)});if(reset)rPage=0}
+  const per=100,pages=Math.max(1,Math.ceil(rOrder.length/per));rPage=Math.min(rPage,pages-1);const sl=rOrder.slice(rPage*per,rPage*per+per);
+  const rows=sl.map(i=>{const known=cs[i]===0&&csrc[i]>0;const p=known?rankIn(grpSorted(cy[i],csp[i]),amt[i]):NaN;return {i,p}});
+  $('#r-tab').innerHTML=`<thead><tr>${RCOLS.map(c=>`<th data-k="${c[0]}" class="${rSort.k===c[0]?'sorted':''}" style="${['name','sec','spec'].includes(c[0])?'text-align:left':''}">${c[1]}${rSort.k===c[0]?(rSort.dir>0?' ▲':' ▼'):''}</th>`).join('')}</tr></thead><tbody>`+
+    rows.map(({i,p})=>`<tr><td>${Y[cy[i]].label}</td><td class="lnk" data-n="${cn[i]}" style="text-align:left">${esc(names[cn[i]])}</td><td style="text-align:left">${esc(C.sec[cs[i]])}</td><td style="text-align:left">${csrc[i]===2?`<em class="inf">${esc(C.spec[csp[i]])}</em>`:esc(C.spec[csp[i]])}</td><td>${money(amt[i])}</td><td>${Number.isFinite(p)?ord(Math.round(p*100)):'—'}</td><td>${cpg[i]}</td></tr>`).join('')+'</tbody>';
+  $('#r-pg').textContent=`Page ${rPage+1} of ${num(pages)} · ${num(rOrder.length)} rows`;
+  $('#r-note').textContent='Italic specialty = inferred from 2025/26. Click a payee for their history.';
+  $('#r-tab').querySelectorAll('th').forEach(t=>t.onclick=()=>{const k=t.dataset.k;if(k==='pct')return;if(rSort.k===k)rSort.dir*=-1;else rSort={k,dir:k==='amt'?-1:1};records(true)});
+  $('#r-tab').querySelectorAll('td.lnk').forEach(t=>t.onclick=()=>openPayee(+t.dataset.n));
+  lastRecCSV=['Fiscal year,Payee,Category,Profession,Specialty,Specialty basis,Amount,PDF page',...sl.map(i=>[Y[cy[i]].label,names[cn[i]],C.sec[cs[i]],C.prof[cp[i]],C.spec[csp[i]],SRC[csrc[i]],amt[i].toFixed(2),cpg[i]].map(x=>/[",\n]/.test(String(x))?`"${String(x).replace(/"/g,'""')}"`:x).join(','))].join('\n');
+}
+let lastRecCSV='';
+
+/* ---------- payee ---------- */
+let yearAll=new Map();
+function yearPrac(y){if(!yearAll.has(y)){const a=[];for(let i=0;i<N;i++)if(cy[i]===y&&cs[i]===0)a.push(amt[i]);yearAll.set(y,sorted(a))}return yearAll.get(y)}
+function suggest(){const t=$('#y-q').value.trim().toLowerCase();const box=$('#y-sugg');if(t.length<2){box.style.display='none';return}
+  const toks=t.split(/\s+/);const hits=[];for(let k=0;k<names.length;k++)if(toks.every(x=>lnames[k].includes(x)))hits.push(k);
+  hits.sort((a,b)=>ntot[b]-ntot[a]);
+  box.innerHTML=hits.slice(0,30).map(k=>`<div data-n="${k}"><span>${esc(names[k])}</span><span class="note" style="margin:0">${nyrs[k]} yr · ${short(ntot[k])}</span></div>`).join('')||'<div>No match</div>';box.style.display='block';
+  box.querySelectorAll('[data-n]').forEach(d=>d.onclick=()=>{box.style.display='none';openPayee(+d.dataset.n)})}
+function openPayee(k){location.hash='payee';show('payee');$('#y-q').value=names[k];store.set('payee',k);
+  const rs=[];for(let i=0;i<N;i++)if(cn[i]===k)rs.push(i);rs.sort((a,b)=>cy[a]-cy[b]);
+  const sp=rs.map(i=>csp[i]).find((v,j)=>csrc[rs[j]]>0);
+  const rows=rs.map((i,j)=>{const prev=j?rs[j-1]:null;const ch=prev!=null&&Y[cy[prev]].fy===Y[cy[i]].fy-1?(amt[i]-amt[prev])/Math.abs(amt[prev]):NaN;
+    const pa=cs[i]===0?rankIn(yearPrac(cy[i]),amt[i]):NaN;const ps=cs[i]===0&&csrc[i]>0?rankIn(grpSorted(cy[i],csp[i]),amt[i]):NaN;return {i,ch,pa,ps}});
+  let tot=0;rs.forEach(i=>tot+=amt[i]);
+  const spec=sp!=null?C.spec[sp]:null;
+  $('#y-out').innerHTML=`<h2 style="font-size:28px">${esc(names[k])}</h2><p class="note">${esc(C.sec[cs[rs[0]]])}${spec?' · '+esc(spec)+(csrc[rs.find(i=>csrc[i]>0)]===2?' (inferred from 2025/26)':''):''} · in ${rs.length} of ${Y.length} schedules · ${short(tot)} over all years. Shown regardless of the filters above.</p>
+    <div class="fig" id="y-fig" style="min-height:260px"></div>
+    <div class="scroll" style="margin-top:12px"><table><thead><tr><th>Year</th><th>Amount</th><th>Change vs prior year</th><th>Percentile among all practitioners</th><th>Percentile within specialty</th><th>PDF page</th></tr></thead><tbody>${rows.map(r=>`<tr><td>${Y[cy[r.i]].label}</td><td>${money(amt[r.i])}</td><td>${Number.isFinite(r.ch)?(r.ch>=0?'+':'')+pct(r.ch):'—'}</td><td>${Number.isFinite(r.pa)?ord(Math.round(r.pa*100)):'—'}</td><td>${Number.isFinite(r.ps)?ord(Math.round(r.ps*100)):'—'}</td><td>${cpg[r.i]}</td></tr>`).join('')}</tbody></table></div>`;
+  const byY=new Map(rs.map(i=>[cy[i],(byY_get(rs,cy[i]))]));
+  fig($('#y-fig'),(svg,W,H)=>{const m={l:W<520?48:66,r:12,t:12,b:28},iw=W-m.l-m.r,ih=H-m.t-m.b;const n=Y.length,bw=iw/n;const hi=nice(0,Math.max(...byY.values(),1),4);
+    const sy=v=>m.t+ih-v/hi*ih;let s=ticks(0,hi,4).map(t=>`<line class="gridl" x1="${m.l}" x2="${m.l+iw}" y1="${sy(t)}" y2="${sy(t)}"/><text class="axt" x="${m.l-6}" y="${sy(t)+4}" text-anchor="end">${short(t)}</text>`).join('');
+    Y.forEach((y,j)=>{const v=byY.get(j);const x=m.l+j*bw;if(v!=null)s+=`<rect data-j="${j}" x="${x+bw*.18}" y="${sy(Math.max(v,0))}" width="${bw*.64}" height="${Math.abs(sy(0)-sy(v))}" rx="3" fill="var(--c1)"/>`;
+      if(!(W<520&&j%2))s+=`<text class="axt" x="${x+bw/2}" y="${H-8}" text-anchor="middle">${W<760?"'"+String(y.fy).slice(2):y.label}</text>`});
+    Y.forEach((y,j)=>{s+=`<rect data-j="${j}" x="${m.l+j*bw}" y="${m.t}" width="${bw}" height="${ih}" fill="transparent"/>`});
+    svg.innerHTML=s;svg.onmousemove=e=>{const j=e.target.dataset?.j;if(j===undefined){hideTip();return}const v=byY.get(+j);showTip(e,`<b>${Y[+j].label}</b><br>${v!=null?money(v):'Not in schedule (under $25,000 or absent)'}`)};svg.onmouseleave=hideTip});
+}
+function byY_get(rs,y){let s=0;for(const i of rs)if(cy[i]===y)s+=amt[i];return s}
+
+/* ---------- notes ---------- */
+function notes(){$('#n-rec').innerHTML=`<thead><tr><th>Year</th><th>Rows</th><th>Extracted total</th><th>Printed total</th><th>Gap</th></tr></thead><tbody>`+Y.map(y=>`<tr><td>${y.label}</td><td>${num(y.n)}</td><td>${short(y.parsed)}</td><td>${short(y.published)}</td><td>${Math.abs(y.parsed-y.published)<1?'0':money(y.parsed-y.published)}</td></tr>`).join('')+'</tbody>'}
+
+/* ---------- views & run ---------- */
+const VIEWS=['pivot','distribution','compare','trends','records','payee','notes'];let cur='pivot';
+function show(v){cur=v;document.querySelectorAll('.tab').forEach(t=>t.setAttribute('aria-selected',t.dataset.v===v));document.querySelectorAll('.view').forEach(s=>s.classList.toggle('on',s.id==='v-'+v));render()}
+function render(){hideTip();if(!D)return;
+  if(cur==='pivot')pivot();else if(cur==='distribution')hist();else if(cur==='compare')boxes();else if(cur==='trends')trends();else if(cur==='records')records(!rOrder);else if(cur==='notes')notes();
+  if(cur==='payee'&&!$('#y-out').innerHTML){const k=store.get('payee',null);if(k!=null&&names[k])openPayee(k)}}
+function run(){applyFilter();rOrder=null;activeText();kpis();render()}
+document.querySelectorAll('.tab').forEach(t=>t.onclick=()=>{location.hash=t.dataset.v;show(t.dataset.v)});
+addEventListener('hashchange',()=>{const h=location.hash.slice(1);if(VIEWS.includes(h)&&h!==cur)show(h)});
+
+(async()=>{
+  try{await load()}catch(e){$('#load').textContent='The data file could not be loaded. Reload the page to try again.';return}
+  prep();
+  F=Object.assign({},DEF,store.get('f',{}));if(!Array.isArray(F.s))F.s=[C.sec.indexOf('Practitioners')];
+  msel('f-y',Y.map((y,k)=>({v:k,l:y.label})),'y');msel('f-s',C.sec.map((s,k)=>({v:k,l:s})),'s');
+  const byL=a=>a.map((s,k)=>({v:k,l:s})).sort((x,y)=>x.l.localeCompare(y.l));
+  msel('f-p',byL(C.prof),'p');msel('f-sp',byL(C.spec),'sp');msel('f-ot',byL(C.otype),'ot');syncInputs();
+  $('#f-src').onchange=e=>{F.src=e.target.value;changed()};$('#f-q').oninput=e=>{F.q=e.target.value;changed()};
+  $('#f-min').oninput=e=>{F.min=e.target.value;changed()};$('#f-max').oninput=e=>{F.max=e.target.value;changed()};
+  $('#f-reset').onclick=()=>{F=JSON.parse(JSON.stringify(DEF));F.s=[C.sec.indexOf('Practitioners')];syncInputs();changed()};
+  const PD=['year','sec','prof','spec','ot','src','band','yrs','first','payee'];
+  const P=store.get('p',{r:'spec',c:'year',m:'median',d:'val',g:'spec',tg:'prof',tm:'median'});
+  fillSel($('#p-r'),DIMS,PD,P.r);fillSel($('#p-c'),DIMS,['none',...PD.filter(k=>k!=='payee')],P.c);fillSel($('#p-m'),MEAS,Object.keys(MEAS),P.m);$('#p-d').value=P.d;
+  fillSel($('#b-g'),DIMS,PD.filter(k=>k!=='payee'),P.g);fillSel($('#t-g'),DIMS,['none','sec','prof','spec','ot','band','src','yrs','first'],P.tg);fillSel($('#t-m'),MEAS,Object.keys(MEAS),P.tm);
+  const saveP=()=>store.set('p',{r:$('#p-r').value,c:$('#p-c').value,m:$('#p-m').value,d:$('#p-d').value,g:$('#b-g').value,tg:$('#t-g').value,tm:$('#t-m').value});
+  ['#p-r','#p-c','#p-m','#p-d','#p-n','#p-h'].forEach(s=>$(s).onchange=()=>{if(s==='#p-r')pSort={by:'auto',dir:-1};saveP();pivot()});
+  ['#h-b','#h-s','#h-r','#h-y'].forEach(s=>$(s).onchange=hist);$('#h-in').oninput=()=>rankCalc();
+  ['#b-g','#b-o','#b-n','#b-min','#b-s'].forEach(s=>$(s).onchange=()=>{saveP();boxes()});
+  ['#t-g','#t-m','#t-i','#t-n'].forEach(s=>$(s).onchange=()=>{saveP();trends()});
+  $('#r-prev').onclick=()=>{rPage=Math.max(0,rPage-1);records()};$('#r-next').onclick=()=>{rPage++;records()};
+  const copy=(btn,txt)=>{navigator.clipboard.writeText(txt()).then(()=>{const o=btn.textContent;btn.textContent='Copied';setTimeout(()=>btn.textContent=o,1500)},()=>{btn.textContent='Copy blocked by browser'})};
+  $('#p-copy').onclick=e=>copy(e.currentTarget,()=>lastCSV);$('#r-copy').onclick=e=>copy(e.currentTarget,()=>lastRecCSV);
+  $('#y-q').oninput=suggest;
+  $('#load').textContent=`${num(N)} payment rows · ${num(names.length)} payees · ${Y.length} fiscal years loaded`;
+  const h=location.hash.slice(1);cur=VIEWS.includes(h)?h:'pivot';
+  applyFilter();activeText();kpis();show(cur);
+})();
+}
+</script>
+</body>
+</html>
