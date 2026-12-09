@@ -292,6 +292,7 @@ function prep(){
 /* ---------- stats ---------- */
 const sorted=arr=>{const f=Float64Array.from(arr);f.sort();return f};
 const q=(s,p)=>{if(!s.length)return NaN;const h=(s.length-1)*p,l=Math.floor(h);return s[l]+(s[Math.min(l+1,s.length-1)]-s[l])*(h-l)};
+const above=(s,x)=>{let lo=0,hi=s.length;while(lo<hi){const m=(lo+hi)>>1;if(s[m]<=x)lo=m+1;else hi=m}return s.length-lo};
 const rankIn=(s,x)=>{let lo=0,hi=s.length;while(lo<hi){const m=(lo+hi)>>1;if(s[m]<x)lo=m+1;else hi=m}let e=lo;while(e<s.length&&s[e]===x)e++;return (lo+(e-lo)/2)/s.length};
 const MEAS={
   sum:{l:'Total paid',add:1,f:r=>{let s=0;for(const i of r)s+=amt[i];return s}},
@@ -564,12 +565,12 @@ function openPayee(k){location.hash='payee';show('payee');$('#y-q').value=names[
   const rs=[];for(let i=0;i<N;i++)if(cn[i]===k)rs.push(i);rs.sort((a,b)=>cy[a]-cy[b]);
   const sp=rs.map(i=>csp[i]).find((v,j)=>csrc[rs[j]]>0);
   const rows=rs.map((i,j)=>{const prev=j?rs[j-1]:null;const ch=prev!=null&&Y[cy[prev]].fy===Y[cy[i]].fy-1?(amt[i]-amt[prev])/Math.abs(amt[prev]):NaN;
-    const pa=cs[i]===0?rankIn(yearPrac(cy[i]),amt[i]):NaN;const ps=cs[i]===0&&csrc[i]>0?rankIn(grpSorted(cy[i],csp[i]),amt[i]):NaN;return {i,ch,pa,ps}});
+    const pa=cs[i]===0?rankIn(yearPrac(cy[i]),amt[i]):NaN;let ps=NaN,rk=null;if(cs[i]===0&&csrc[i]>0){const g=grpSorted(cy[i],csp[i]);ps=rankIn(g,amt[i]);rk=[above(g,amt[i])+1,g.length]}return {i,ch,pa,ps,rk}});
   let tot=0;rs.forEach(i=>tot+=amt[i]);
   const spec=sp!=null?C.spec[sp]:null;
-  $('#y-out').innerHTML=`<h2 style="font-size:28px">${esc(names[k])}</h2><p class="note">${esc(C.sec[cs[rs[0]]])}${spec?' · '+esc(spec)+(csrc[rs.find(i=>csrc[i]>0)]===2?' (inferred from 2025/26)':''):''} · in ${rs.length} of ${Y.length} schedules · ${short(tot)} over all years. Shown regardless of the filters above.</p>
+  $('#y-out').innerHTML=`<h2 style="font-size:28px">${esc(names[k])}</h2><p class="note">${esc(C.sec[cs[rs[0]]])}${spec?' · '+esc(spec)+(csrc[rs.find(i=>csrc[i]>0)]===2?' (inferred from 2025/26)':''):''} · in ${rs.length} of ${Y.length} schedules · ${short(tot)} over all years. Shown regardless of the filters above. Rank 1 is the highest-paid in the specialty that year; before 2025/26 the specialty group only includes payees matched to the 2025/26 list.</p>
     <div class="fig" id="y-fig" style="min-height:260px"></div>
-    <div class="scroll" style="margin-top:12px"><table><thead><tr><th>Year</th><th>Amount</th><th>Change vs prior year</th><th>Percentile among all practitioners</th><th>Percentile within specialty</th><th>PDF page</th></tr></thead><tbody>${rows.map(r=>`<tr><td>${Y[cy[r.i]].label}</td><td>${money(amt[r.i])}</td><td>${Number.isFinite(r.ch)?(r.ch>=0?'+':'')+pct(r.ch):'—'}</td><td>${Number.isFinite(r.pa)?ord(Math.round(r.pa*100)):'—'}</td><td>${Number.isFinite(r.ps)?ord(Math.round(r.ps*100)):'—'}</td><td>${cpg[r.i]}</td></tr>`).join('')}</tbody></table></div>`;
+    <div class="scroll" style="margin-top:12px"><table><thead><tr><th>Year</th><th>Amount</th><th>Change</th><th>Percentile, all practitioners</th><th>Rank in specialty</th><th>Percentile in specialty</th><th>PDF page</th></tr></thead><tbody>${rows.map(r=>`<tr><td>${Y[cy[r.i]].label}</td><td>${money(amt[r.i])}</td><td>${Number.isFinite(r.ch)?(r.ch>=0?'+':'')+pct(r.ch):'—'}</td><td>${Number.isFinite(r.pa)?ord(Math.round(r.pa*100)):'—'}</td><td>${r.rk?num(r.rk[0])+' of '+num(r.rk[1]):'—'}</td><td>${Number.isFinite(r.ps)?ord(Math.round(r.ps*100)):'—'}</td><td>${cpg[r.i]}</td></tr>`).join('')}</tbody></table></div>`;
   const byY=new Map(rs.map(i=>[cy[i],(byY_get(rs,cy[i]))]));
   fig($('#y-fig'),(svg,W,H)=>{const m={l:W<520?48:66,r:12,t:12,b:28},iw=W-m.l-m.r,ih=H-m.t-m.b;const n=Y.length,bw=iw/n;const hi=nice(0,Math.max(...byY.values(),1),4);
     const sy=v=>m.t+ih-v/hi*ih;let s=ticks(0,hi,4).map(t=>`<line class="gridl" x1="${m.l}" x2="${m.l+iw}" y1="${sy(t)}" y2="${sy(t)}"/><text class="axt" x="${m.l-6}" y="${sy(t)+4}" text-anchor="end">${short(t)}</text>`).join('');
