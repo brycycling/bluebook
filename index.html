@@ -10,12 +10,12 @@
 /* VOICE: a public-accounts analyst's workbench — exact, calm, quietly confident.
    IDEA: the Blue Book itself, a government schedule of payments, turned into a working ledger.
    PICTURE: the live pivot / distribution / trend figure, directly under the filters.
-   COLOUR and TYPE: white ground, ink, one deep teal for chrome, blue sequential for magnitude; Libre Caslon titles, Inter for data.
+   COLOUR and TYPE: royal blue and white — a royal-blue title band, white ground, royal blue for chrome and data marks; Libre Caslon titles, Inter for data.
    LAYOUT: title strip, filter row, KPI ledger line, tabbed workspace full width, notes and footer. */
 :root{color-scheme:light dark;
---bg:light-dark(#ffffff,#0d1416);--panel:light-dark(#f5f7f7,#121c1f);--ink:light-dark(#14161a,#e7ecec);--mute:light-dark(#5a6168,#9aa7a9);
---rule:light-dark(#dde2e4,#243338);--teal:light-dark(#0b5d63,#62c3c6);--tealbg:light-dark(#e6f1f1,#14292c);--heat:light-dark(#257de0,#338ced);
---c1:light-dark(#257de0,#338ced);--c2:light-dark(#f47230,#e76624);--c3:light-dark(#00b894,#00a888);--c4:light-dark(#f2a600,#d28e05);
+--bg:light-dark(#ffffff,#0a1230);--panel:light-dark(#f2f5fd,#101b42);--ink:light-dark(#111a33,#eef2ff);--mute:light-dark(#55607a,#a3b0d4);
+--rule:light-dark(#dbe2f3,#22306a);--accent:light-dark(#2448c8,#8aa6ff);--hero:light-dark(#2448c8,#1b3aa6);--heat:light-dark(#2f5ce0,#6d8dff);
+--c1:light-dark(#2f5ce0,#6d8dff);--c2:light-dark(#f47230,#e76624);--c3:light-dark(#00b894,#00a888);--c4:light-dark(#f2a600,#d28e05);
 --c5:light-dark(#ee7fac,#e24d8b);--c6:light-dark(#008a17,#0aac23);--c7:light-dark(#6a4ce2,#9887ef);--c8:light-dark(#ec4647,#eb6263)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
@@ -30,10 +30,10 @@ button,select,input{font:inherit;color:inherit}
 <body>
 
 <style>
-.top{border-bottom:1px solid var(--rule);padding-bottom:18px}
+.top{background:var(--hero);color:#fff;padding-bottom:22px}
 .top h1{font-size:clamp(28px,4vw,44px)}
-.top p{margin:8px 0 0;color:var(--mute);max-width:80ch}
-#load{margin-top:10px;color:var(--teal);font-weight:500}
+.top p{margin:8px 0 0;color:rgba(255,255,255,.86);max-width:80ch}
+#load{margin-top:10px;color:#fff;font-weight:600}
 </style>
 <header class="band top"><div class="wrap">
   <h1>BC Blue Book explorer</h1>
@@ -47,7 +47,7 @@ button,select,input{font:inherit;color:inherit}
 .fld{display:flex;flex-direction:column;gap:3px}
 .fld>span{font-size:12.5px;color:var(--mute)}
 .ctl{min-height:40px;border:1px solid var(--rule);background:var(--bg);border-radius:6px;padding:7px 10px;font-size:15px}
-.ctl:focus-visible,.btn:focus-visible,.tab:focus-visible{outline:2px solid var(--teal);outline-offset:1px}
+.ctl:focus-visible,.btn:focus-visible,.tab:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
 input.ctl{width:9em}input.ctl.wide{width:14em}
 .ms{position:relative}
 .ms>button{min-width:9.5em;text-align:left;cursor:pointer;display:flex;justify-content:space-between;gap:8px}
@@ -61,8 +61,8 @@ input.ctl{width:9em}input.ctl.wide{width:14em}
 .pop .acts{display:flex;gap:6px;margin-bottom:6px}
 .btn{min-height:40px;border:1px solid var(--rule);background:var(--bg);border-radius:6px;padding:7px 12px;cursor:pointer;font-size:14px}
 .btn.sm{min-height:30px;padding:3px 9px;font-size:13px}
-.btn.pri{background:var(--teal);color:var(--bg);border-color:var(--teal)}
-.btn:hover{border-color:var(--teal)}
+.btn.pri{background:var(--accent);color:var(--bg);border-color:var(--accent)}
+.btn:hover{border-color:var(--accent)}
 #active{margin-top:10px;font-size:13px;color:var(--mute)}
 </style>
 <section class="band filters" aria-label="Filters"><div class="wrap">
@@ -94,7 +94,7 @@ input.ctl{width:9em}input.ctl.wide{width:14em}
 <style>
 .tabs{display:flex;gap:2px;overflow-x:auto;border-bottom:1px solid var(--rule);margin-top:8px}
 .tab{flex:none;border:0;background:none;padding:12px 14px;min-height:44px;cursor:pointer;color:var(--mute);border-bottom:2px solid transparent;white-space:nowrap;font-weight:500}
-.tab[aria-selected=true]{color:var(--ink);border-bottom-color:var(--teal)}
+.tab[aria-selected=true]{color:var(--ink);border-bottom-color:var(--accent)}
 .view{display:none;padding-top:18px}.view.on{display:block}
 .opts{display:flex;flex-wrap:wrap;gap:10px 12px;align-items:end;margin-bottom:14px}
 .note{font-size:13px;color:var(--mute);margin:8px 0}
@@ -107,7 +107,7 @@ th{font-weight:600;font-size:13px;color:var(--mute);cursor:pointer;user-select:n
 th:first-child,td:first-child{text-align:left;white-space:normal}
 th.sorted{color:var(--ink)}
 tr.tot td{font-weight:600;border-top:2px solid var(--ink)}
-td.lnk{color:var(--teal);cursor:pointer}td.lnk:hover{text-decoration:underline}
+td.lnk{color:var(--accent);cursor:pointer}td.lnk:hover{text-decoration:underline}
 .pivwrap{max-height:70vh}
 .split{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:28px}
 @media(max-width:900px){.split{grid-template-columns:minmax(0,1fr)}}
