@@ -13,11 +13,12 @@
    COLOUR and TYPE: royal blue and white — a royal-blue title band, white ground, royal blue for chrome and data marks; Libre Caslon titles, Inter for data.
    LAYOUT: title strip, filter row, KPI ledger line, tabbed workspace full width, notes and footer. */
 :root{color-scheme:light dark;
---bg:light-dark(#ffffff,#0a1230);--panel:light-dark(#f2f5fd,#101b42);--ink:light-dark(#111a33,#eef2ff);--mute:light-dark(#55607a,#a3b0d4);
+--bg:light-dark(#ffffff,#0a1230);--panel:light-dark(#f2f5fd,#101b42);--ink:light-dark(#111111,#eef2ff);--mute:light-dark(#555b66,#a3b0d4);
 --rule:light-dark(#dbe2f3,#22306a);--accent:light-dark(#2448c8,#8aa6ff);--hero:light-dark(#2448c8,#1b3aa6);--heat:light-dark(#2f5ce0,#6d8dff);
 --c1:light-dark(#2f5ce0,#6d8dff);--c2:light-dark(#f47230,#e76624);--c3:light-dark(#00b894,#00a888);--c4:light-dark(#f2a600,#d28e05);
 --c5:light-dark(#ee7fac,#e24d8b);--c6:light-dark(#008a17,#0aac23);--c7:light-dark(#6a4ce2,#9887ef);--c8:light-dark(#ec4647,#eb6263)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+:root[data-mode=light]{color-scheme:light}:root[data-mode=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 Inter,system-ui,sans-serif;overflow-x:clip;font-variant-numeric:tabular-nums}
 .band{padding:clamp(18px,3vw,36px) max(4vw,14px)}
@@ -32,11 +33,14 @@ button,select,input{font:inherit;color:inherit}
 <style>
 .top{background:var(--hero);color:#fff;padding-bottom:22px}
 .top h1{font-size:clamp(28px,4vw,44px)}
+.tophead{display:flex;justify-content:space-between;align-items:flex-start;gap:16px}
+#mode{flex:none;min-height:40px;padding:7px 14px;border:1px solid rgba(255,255,255,.6);border-radius:6px;background:transparent;color:#fff;cursor:pointer;font-size:14px;font-weight:500}
+#mode:hover{background:rgba(255,255,255,.14)}#mode:focus-visible{outline:2px solid #fff;outline-offset:2px}
 .top p{margin:8px 0 0;color:rgba(255,255,255,.86);max-width:80ch}
 #load{margin-top:10px;color:#fff;font-weight:600}
 </style>
 <header class="band top"><div class="wrap">
-  <h1>BC Blue Book explorer</h1>
+  <div class="tophead"><h1>BC Blue Book explorer</h1><button id="mode" type="button" aria-label="Switch colour theme">Dark theme</button></div>
   <p>Medical Services Plan gross payments of $25,000 or more, from the published schedules for fiscal years 2011/12 to 2025/26. Filter, pivot, chart distributions and follow payees across years. Gross billings, not income.</p>
   <div id="load">Loading payment schedules…</div>
 </div></header>
@@ -558,6 +562,9 @@ function render(){hideTip();if(!D)return;
   if(cur==='pivot')pivot();else if(cur==='distribution')hist();else if(cur==='compare')boxes();else if(cur==='trends')trends();else if(cur==='records')records(!rOrder);else if(cur==='notes')notes();
   if(cur==='payee'&&!$('#y-out').innerHTML){const k=store.get('payee',null);if(k!=null&&names[k])openPayee(k)}}
 function run(){applyFilter();rOrder=null;activeText();kpis();render()}
+const setMode=m=>{document.documentElement.dataset.mode=m;$('#mode').textContent=m==='dark'?'Light theme':'Dark theme';store.set('mode',m);document.querySelectorAll('.fig').forEach(f=>f._d&&f._d())};
+setMode(store.get('mode','light'));
+$('#mode').onclick=()=>setMode(document.documentElement.dataset.mode==='dark'?'light':'dark');
 document.querySelectorAll('.tab').forEach(t=>t.onclick=()=>{location.hash=t.dataset.v;show(t.dataset.v)});
 addEventListener('hashchange',()=>{const h=location.hash.slice(1);if(VIEWS.includes(h)&&h!==cur)show(h)});
 
