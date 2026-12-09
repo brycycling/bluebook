@@ -54,8 +54,9 @@ input.ctl{width:9em}input.ctl.wide{width:14em}
 .ms>button::after{content:"▾";color:var(--mute)}
 .pop{position:absolute;z-index:30;top:calc(100% + 4px);left:0;width:min(320px,86vw);background:var(--bg);border:1px solid var(--rule);border-radius:8px;box-shadow:0 10px 30px rgba(0,0,0,.18);padding:8px;display:none}
 .pop.on{display:block}
-.pop input{width:100%;margin-bottom:6px}
-.pop .opts{max-height:300px;overflow:auto}
+.pop>input{width:100%;margin-bottom:6px}
+.pop label input{flex:none;width:18px;height:18px;margin:0}
+.pop .olist{max-height:300px;overflow:auto;display:block}
 .pop label{display:flex;gap:8px;align-items:center;padding:5px 4px;border-radius:4px;cursor:pointer;font-size:14px}
 .pop label:hover{background:var(--panel)}
 .pop .acts{display:flex;gap:6px;margin-bottom:6px}
@@ -305,11 +306,11 @@ const DEF={y:[],s:null,p:[],sp:[],ot:[],src:'all',q:'',min:'',max:''};
 let F;
 const MS={};
 function msel(id,opts,key,label){
-  const host=$('#'+id);host.innerHTML=`<button class="ctl" type="button" aria-haspopup="true"></button><div class="pop"><input class="ctl" type="search" placeholder="Search"><div class="acts"><button class="btn sm" data-a="all" type="button">All</button><button class="btn sm" data-a="none" type="button">Clear</button></div><div class="opts"></div></div>`;
-  const b=host.querySelector('button'),pop=host.querySelector('.pop'),inp=pop.querySelector('input'),box=pop.querySelector('.opts');
+  const host=$('#'+id);host.innerHTML=`<button class="ctl" type="button" aria-haspopup="true"></button><div class="pop"><input class="ctl" type="search" placeholder="Search"><div class="acts"><button class="btn sm" data-a="all" type="button">All</button><button class="btn sm" data-a="none" type="button">Clear</button></div><div class="olist"></div></div>`;
+  const b=host.querySelector('button'),pop=host.querySelector('.pop'),inp=pop.querySelector('input'),box=pop.querySelector('.olist');
   const paint=()=>{const s=F[key];b.textContent=!s.length?'All':s.length==1?opts.find(o=>o.v===s[0])?.l||'1 selected':s.length+' selected';
     const t=inp.value.toLowerCase();box.innerHTML=opts.filter(o=>!t||o.l.toLowerCase().includes(t)).map(o=>`<label><input type="checkbox" value="${o.v}" ${s.includes(o.v)?'checked':''}> ${esc(o.l)}</label>`).join('')};
-  b.onclick=e=>{e.stopPropagation();const on=!pop.classList.contains('on');document.querySelectorAll('.pop.on').forEach(p=>p.classList.remove('on'));if(on){pop.classList.add('on');inp.value='';paint();inp.focus()}};
+  b.onclick=e=>{e.stopPropagation();const on=!pop.classList.contains('on');document.querySelectorAll('.pop.on').forEach(p=>p.classList.remove('on'));if(on){pop.classList.add('on');pop.style.left='0';inp.value='';paint();const r=pop.getBoundingClientRect();if(r.right>innerWidth-8)pop.style.left=Math.min(0,innerWidth-8-r.right)+'px';inp.focus()}};
   pop.onclick=e=>e.stopPropagation();
   inp.oninput=paint;
   box.onchange=e=>{const v=+e.target.value;const s=F[key];const k=s.indexOf(v);if(e.target.checked&&k<0)s.push(v);if(!e.target.checked&&k>=0)s.splice(k,1);paint();changed()};
