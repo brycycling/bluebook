@@ -135,7 +135,9 @@ tr.tot td{font-weight:600;border-top:2px solid var(--ink)}
 td.lnk{color:var(--accent);cursor:pointer}td.lnk:hover{text-decoration:underline}
 .pivwrap{max-height:70vh}
 .piv td:first-child,.piv thead th.rl{position:sticky;left:0;z-index:2;background:var(--bg);box-shadow:inset -1px 0 0 var(--rule)}
-.piv thead th.rl{z-index:4}.piv thead th{z-index:3}
+.piv thead th.rl{z-index:4}
+.piv td.sub2,.piv thead th.sk{position:sticky;z-index:2;background:var(--bg);text-align:left;white-space:nowrap;box-shadow:inset -1px 0 0 var(--rule)}.piv thead th.sk{z-index:4}
+.piv td.sub2{font-size:13px;color:var(--mute)}.piv thead th{z-index:3}
 .piv th.grp{text-align:left;color:var(--ink);cursor:default;border-left:1px solid var(--rule)}
 .piv tr.tot td:first-child{background:var(--bg)}
 .split{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:28px}
@@ -270,7 +272,7 @@ const pct=v=>(v*100).toFixed(Math.abs(v)<0.1?2:1)+'%';
 const tip=$('#tip');
 const showTip=(e,html)=>{tip.innerHTML=html;tip.style.display='block';const r=tip.getBoundingClientRect();let x=e.clientX+14,y=e.clientY+14;if(x+r.width>innerWidth-8)x=e.clientX-r.width-14;if(y+r.height>innerHeight-8)y=e.clientY-r.height-14;tip.style.left=Math.max(4,x)+'px';tip.style.top=Math.max(4,y)+'px'};
 const hideTip=()=>{tip.style.display='none'};
-let D,Y,C,names,lnames,N,cy,cn,cs,cp,csp,csrc,cot,amt,cpg,nyrs,nfirst,ntot;
+let pspec,D,Y,C,names,lnames,N,cy,cn,cs,cp,csp,csrc,cot,amt,cpg,nyrs,nfirst,ntot;
 let idx=new Int32Array(0);
 const store={get(k,d){try{const v=localStorage.getItem('bbx-'+k);return v?JSON.parse(v):d}catch(e){return d}},set(k,v){try{localStorage.setItem('bbx-'+k,JSON.stringify(v))}catch(e){}}};
 
@@ -287,6 +289,10 @@ function prep(){
   amt=new Float64Array(N);for(let i=0;i<N;i++)amt[i]=c.a[i]/100;cpg=Int16Array.from(c.pg);
   nyrs=new Int8Array(names.length);nfirst=new Int8Array(names.length).fill(99);ntot=new Float64Array(names.length);
   const seen=new Set();
+  pspec=new Array(names.length).fill(null);
+  for(let i=0;i<N;i++){const k=cn[i];const cur=pspec[k];const srcv=csrc[i];
+    if(srcv>0){if(!cur||cur.r<srcv||(cur.r===srcv&&cy[i]>cur.y))pspec[k]={t:C.spec[csp[i]],inf:srcv===2,r:srcv===1?3:2,y:cy[i]}}
+    else if(!cur||cur.r<1)pspec[k]={t:cs[i]===0?'Unknown':cs[i]===1?C.otype[cot[i]]:C.sec[cs[i]],inf:false,r:cs[i]===0?0:1,y:cy[i]}}
   for(let i=0;i<N;i++){const k=cn[i]*32+cy[i];if(!seen.has(k)){seen.add(k);nyrs[cn[i]]++}if(cy[i]<nfirst[cn[i]])nfirst[cn[i]]=cy[i];ntot[cn[i]]+=amt[i]}
 }
 
@@ -329,6 +335,7 @@ const DIMS={
   yrs:{l:'Years present (of 15)',g:i=>nyrs[cn[i]],lab:k=>k+(k==1?' year':' years'),ord:k=>k},
   first:{l:'First year in schedule',g:i=>nfirst[cn[i]],lab:k=>Y[k].label,ord:k=>k},
   payee:{l:'Payee',g:i=>cn[i],lab:k=>names[k],ord:null},
+  payspec:{l:'Payee / Specialty',g:i=>cn[i],lab:k=>names[k],ord:null,sub:k=>pspec[k]},
 };
 function fillSel(el,obj,keys,val){el.innerHTML=keys.map(k=>`<option value="${k}">${esc(obj[k].l)}</option>`).join('');el.value=val}
 
@@ -409,7 +416,8 @@ function pivot(){
   else ck.forEach((c,j)=>{if(j)prevOf.set(c,ck[j-1])});
   const by=pSort.by==='auto'?(R.ord&&rd!=='payee'?'label':'total'):pSort.by;const dir=pSort.by==='auto'?(by==='label'?1:-1):pSort.dir;
   const sortCol=by!=='label'&&by!=='total'&&cols.has(by)?by:null;
-  rk.sort((a,b)=>{let x,y;if(by==='label'||(!sortCol&&by!=='total')){return dir*cmp(R,a,b)}
+  rk.sort((a,b)=>{let x,y;if(by==='sub'&&R.sub){return dir*(String(R.sub(a)?.t).localeCompare(R.sub(b)?.t)||cmp(R,a,b))}
+    if(by==='label'||(!sortCol&&by!=='total')){return dir*cmp(R,a,b)}
     if(sortCol){x=V(a,sortCol);y=V(b,sortCol)}else{x=rv.get(a);y=rv.get(b)}x=Number.isNaN(x)?-Infinity:x;y=Number.isNaN(y)?-Infinity:y;return dir*(x-y)});
   const lim=+$('#p-n').value,total=rk.length;rk=rk.slice(0,lim);
   const disp=(r,c,v,isRowTot,isColTot)=>{if(Number.isNaN(v))return NaN;
@@ -419,24 +427,24 @@ function pivot(){
   const bodyVal=(r,c)=>{const v=V(r,c);if(dm==='yoy'){const pc=prevOf.get(c);if(!pc)return NaN;const p=V(r,pc);return Number.isNaN(v)||Number.isNaN(p)||p===0?NaN:(v-p)/Math.abs(p)}return disp(r,c,v)};
   if(heat&&dm!=='yoy')for(const r of rk)for(const c of ck){const v=bodyVal(r,c);if(Number.isFinite(v))hmax=Math.max(hmax,Math.abs(v))}
   const shade=v=>{if(!heat||!Number.isFinite(v))return '';if(dm==='yoy'){const a=Math.min(1,Math.abs(v)/0.25)*38;return `background:color-mix(in srgb,${v>=0?'var(--c1)':'var(--c8)'} ${a.toFixed(0)}%,transparent)`}const a=hmax?Math.abs(v)/hmax*45:0;return `background:color-mix(in srgb,var(--heat) ${a.toFixed(0)}%,transparent)`};
-  const clickable=['year','sec','prof','spec','ot','payee'].includes(rd);
+  const clickable=['year','sec','prof','spec','ot','payee','payspec'].includes(rd);
   const isS=k=>pSort.by===k||(pSort.by==='auto'&&k===by);
-  const th=(k,t,extra='')=>`<th data-k="${esc(k)}" class="${isS(k)?'sorted':''}${k==='label'?' rl':''}" ${extra}>${esc(t)}${isS(k)?(dir>0?' ▲':' ▼'):''}</th>`;
+  const th=(k,t,extra='')=>`<th data-k="${esc(k)}" class="${isS(k)?'sorted':''}${k==='label'?' rl':''}${k==='sub'?' sk':''}" ${extra}>${esc(t)}${isS(k)?(dir>0?' ▲':' ▼'):''}</th>`;
   const colLab=c=>{const [a1,a2]=parts.get(c);return two?C2.lab(a2):C1.lab(a1)};
   let h='<table class="piv"><thead>';
   if(two){
     const groups=[];for(const c of ck){const a1=parts.get(c)[0];const g=groups[groups.length-1];if(g&&g.k===a1)g.n++;else groups.push({k:a1,n:1})}
-    h+=`<tr>${th('label',R.l,'rowspan="2"')}${groups.map(g=>`<th class="grp" colspan="${g.n}">${esc(C1.lab(g.k))}</th>`).join('')}${th('total','Total','rowspan="2"')}</tr><tr class="sub">${ck.map((c,j)=>th(c,colLab(c),j&&parts.get(ck[j-1])[0]!==parts.get(c)[0]?'style="border-left:1px solid var(--rule)"':'')).join('')}</tr>`;
-  }else h+=`<tr>${th('label',R.l)}${multi?ck.map(c=>th(c,colLab(c))).join(''):''}${th('total',multi?'Total':M.l)}</tr>`;
+    h+=`<tr>${th('label',R.sub?'Payee':R.l,'rowspan="2"')}${R.sub?th('sub','Specialty','rowspan="2"'):''}${groups.map(g=>`<th class="grp" colspan="${g.n}">${esc(C1.lab(g.k))}</th>`).join('')}${th('total','Total','rowspan="2"')}</tr><tr class="sub">${ck.map((c,j)=>th(c,colLab(c),j&&parts.get(ck[j-1])[0]!==parts.get(c)[0]?'style="border-left:1px solid var(--rule)"':'')).join('')}</tr>`;
+  }else h+=`<tr>${th('label',R.sub?'Payee':R.l)}${R.sub?th('sub','Specialty'):''}${multi?ck.map(c=>th(c,colLab(c))).join(''):''}${th('total',multi?'Total':M.l)}</tr>`;
   h+='</thead><tbody>';
-  const csv=[[R.l,...(multi?ck.map(c=>{const [a1,a2]=parts.get(c);return two?C1.lab(a1)+' · '+C2.lab(a2):C1.lab(a1)}):[]),multi?'Total':M.l]];
+  const csv=[[R.sub?'Payee':R.l,...(R.sub?['Specialty']:[]),...(multi?ck.map(c=>{const [a1,a2]=parts.get(c);return two?C1.lab(a1)+' · '+C2.lab(a2):C1.lab(a1)}):[]),multi?'Total':M.l]];
   const gb=c=>{const j=ck.indexOf(c);return two&&j&&parts.get(ck[j-1])[0]!==parts.get(c)[0]?'border-left:1px solid var(--rule);':''};
-  for(const r of rk){const lab=R.lab(r);const line=[lab];
-    h+=`<tr><td class="${clickable?'lnk':''}" data-r="${r}">${esc(lab)}</td>`;
+  for(const r of rk){const lab=R.lab(r);const line=[lab];const sb=R.sub?R.sub(r):null;if(R.sub)line.push(sb?sb.t:'');
+    h+=`<tr><td class="${clickable?'lnk':''}" data-r="${r}">${esc(lab)}</td>${R.sub?`<td class="sub2">${sb?(sb.inf?`<em class="inf">${esc(sb.t)}</em>`:esc(sb.t)):'—'}</td>`:''}`;
     if(multi)for(const c of ck){const v=bodyVal(r,c);line.push(Number.isFinite(v)?(dm==='val'?v.toFixed(2):v.toFixed(4)):'');h+=`<td style="${gb(c)}${shade(v)}">${dm==='yoy'?(Number.isFinite(v)?(v>=0?'+':'')+pct(v):'—'):fmtD(v)}</td>`}
     const tv=dm==='yoy'?rv.get(r):disp(r,null,rv.get(r),false,true);line.push(Number.isFinite(tv)?tv.toFixed(2):'');
     h+=`<td><b>${dm==='yoy'?fmtM(m,tv):fmtD(tv)}</b></td></tr>`;csv.push(line)}
-  if(multi||rk.length>1){h+=`<tr class="tot"><td>Total (all ${num(total)} rows of the table)</td>`;
+  if(multi||rk.length>1){h+=`<tr class="tot"><td>Total (all ${num(total)} rows of the table)</td>${R.sub?'<td class="sub2"></td>':''}`;
     if(multi)for(const c of ck){const v=dm==='yoy'?cv.get(c):disp(null,c,cv.get(c),true,false);h+=`<td style="${gb(c)}">${dm==='yoy'?fmtM(m,v):fmtD(v)}</td>`}
     h+=`<td>${dm==='yoy'||dm==='val'?fmtM(m,gv):'100%'}</td></tr>`}
   h+='</tbody></table>';
@@ -444,13 +452,14 @@ function pivot(){
   if(!M.add&&$('#p-d').value!=='val'&&$('#p-d').value!=='yoy')h=`<p class="note">Percent views apply to totals and counts; showing values for ${esc(M.l.toLowerCase())}.</p>`+h;
   if(two&&dm==='yoy')h=`<p class="note">Each change compares with the same ${esc(C2.l.toLowerCase())} in the previous ${esc(C1.l.toLowerCase())}.</p>`+h;
   const out=$('#p-out');out.innerHTML=idx.length?h:'<p class="note">No rows match the filters.</p>';
+  if(R.sub){const f=out.querySelector('tbody td');if(f){const w=f.getBoundingClientRect().width;out.querySelectorAll('.sub2,th.sk').forEach(c=>c.style.left=w+'px')}}
   const r1=out.querySelector('thead tr');if(two&&r1){const hh=r1.getBoundingClientRect().height;out.querySelectorAll('thead tr.sub th').forEach(t=>t.style.top=hh+'px')}
   lastCSV=csv.map(l=>l.map(x=>/[",\n]/.test(x)?`"${String(x).replace(/"/g,'""')}"`:x).join(',')).join('\n');
   out.querySelectorAll('th[data-k]').forEach(t=>t.onclick=()=>{const k=t.dataset.k;if(pSort.by===k)pSort.dir*=-1;else{pSort={by:k,dir:k==='label'?1:-1}}pivot()});
   if(clickable)out.querySelectorAll('td.lnk').forEach(t=>t.onclick=()=>drill(rd,+t.dataset.r));
 }
 function drill(d,k){
-  if(d==='payee'){openPayee(k);return}
+  if(d==='payee'||d==='payspec'){openPayee(k);return}
   const map={year:'y',sec:'s',prof:'p',spec:'sp',ot:'ot'};F[map[d]]=[k];syncInputs();changed();
 }
 
@@ -632,7 +641,7 @@ addEventListener('hashchange',()=>{const h=location.hash.slice(1);if(VIEWS.inclu
   const PD=['year','sec','prof','spec','ot','src','band','yrs','first','payee'];
   const PDEF={r:'payee',c:'year',c2:'none',m:'median',d:'val',g:'spec',tg:'prof',tm:'median'};
   const P=store.get('p2',PDEF);
-  fillSel($('#p-r'),DIMS,['payee','spec','prof','ot','year','sec','src','band','yrs','first'],P.r);fillSel($('#p-c'),DIMS,['none',...PD.filter(k=>k!=='payee')],P.c);fillSel($('#p-c2'),DIMS,['none',...PD.filter(k=>k!=='payee')],P.c2||'none');fillSel($('#p-m'),MEAS,['mean','median','sum','count','p10','p25','p75','p90','p99','min','max','sd','uniq'],P.m);$('#p-d').value=P.d;
+  fillSel($('#p-r'),DIMS,['payee','payspec','spec','prof','ot','year','sec','src','band','yrs','first'],P.r);fillSel($('#p-c'),DIMS,['none',...PD.filter(k=>k!=='payee')],P.c);fillSel($('#p-c2'),DIMS,['none',...PD.filter(k=>k!=='payee')],P.c2||'none');fillSel($('#p-m'),MEAS,['mean','median','sum','count','p10','p25','p75','p90','p99','min','max','sd','uniq'],P.m);$('#p-d').value=P.d;
   fillSel($('#b-g'),DIMS,PD.filter(k=>k!=='payee'),P.g);fillSel($('#t-g'),DIMS,['none','sec','prof','spec','ot','band','src','yrs','first'],P.tg);fillSel($('#t-m'),MEAS,Object.keys(MEAS),P.tm);
   const saveP=()=>store.set('p2',{r:$('#p-r').value,c:$('#p-c').value,c2:$('#p-c2').value,m:$('#p-m').value,d:$('#p-d').value,g:$('#b-g').value,tg:$('#t-g').value,tm:$('#t-m').value});
   $('#home').onclick=e=>{e.preventDefault();
