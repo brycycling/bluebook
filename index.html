@@ -171,6 +171,7 @@ em.inf{font-style:italic;color:var(--mute)}
       <div class="fld"><span>Rows</span><select class="ctl" id="p-r"></select></div>
       <div class="fld"><span>Columns</span><select class="ctl" id="p-c"></select></div>
       <div class="fld"><span>Then by</span><select class="ctl" id="p-c2"></select></div>
+      <div class="fld"><span>Year order</span><select class="ctl" id="p-yo"><option value="asc">Oldest first</option><option value="desc">Newest first</option></select></div>
       <div class="fld"><span>Value</span><select class="ctl" id="p-m"></select></div>
       <div class="fld"><span>Show as</span><select class="ctl" id="p-d">
         <option value="val">Value</option><option value="pctCol">% of column</option><option value="pctRow">% of row</option><option value="pctTot">% of grand total</option><option value="yoy">Change vs previous column</option></select></div>
@@ -401,7 +402,10 @@ function pivot(){
     push(cells,r+'#'+c,i);push(rows,r,i);push(cols,c,i)}
   const ordOf=(d,k)=>d.ord?d.ord(k):d.lab(k);
   const cmp=(d,a,b)=>{const x=ordOf(d,a),y=ordOf(d,b);return typeof x==='number'?x-y:String(x).localeCompare(y)};
-  let ck=[...cols.keys()];ck.sort((a,b)=>{const [a1,a2]=parts.get(a),[b1,b2]=parts.get(b);return cmp(C1,a1,b1)||cmp(C2,a2,b2)});
+  const desc=$('#p-yo').value==='desc',isYr=d=>d===DIMS.year||d===DIMS.first;
+  const cmpD=(d,a,b)=>(desc&&isYr(d)?-1:1)*cmp(d,a,b);
+  let ck=[...cols.keys()];const ckChron=[...ck].sort((a,b)=>{const [a1,a2]=parts.get(a),[b1,b2]=parts.get(b);return cmp(C1,a1,b1)||cmp(C2,a2,b2)});
+  ck.sort((a,b)=>{const [a1,a2]=parts.get(a),[b1,b2]=parts.get(b);return cmpD(C1,a1,b1)||cmpD(C2,a2,b2)});
   const CMAX=120;
   if(ck.length>CMAX){$('#p-note').textContent=`Columns limited to the first ${CMAX} of ${ck.length}; choose column fields with fewer values.`;ck=ck.slice(0,CMAX)}else $('#p-note').textContent='';
   const multi=cd!=='none';
@@ -412,12 +416,12 @@ function pivot(){
   const V=(r,c)=>{const k=r+'#'+c;if(!cache.has(k)){const a=cells.get(k);cache.set(k,a?M.f(a):NaN)}return cache.get(k)};
   // the column a "change" cell compares with: same sub-column in the previous top group, or simply the previous column
   const prevOf=new Map();
-  if(two){const seen=new Map();for(const c of ck){const [a1,a2]=parts.get(c);if(seen.has(a2))prevOf.set(c,seen.get(a2));seen.set(a2,c)}}
-  else ck.forEach((c,j)=>{if(j)prevOf.set(c,ck[j-1])});
+  if(two){const seen=new Map();for(const c of ckChron){const [a1,a2]=parts.get(c);if(seen.has(a2))prevOf.set(c,seen.get(a2));seen.set(a2,c)}}
+  else ckChron.forEach((c,j)=>{if(j)prevOf.set(c,ckChron[j-1])});
   const by=pSort.by==='auto'?(R.ord&&rd!=='payee'?'label':'total'):pSort.by;const dir=pSort.by==='auto'?(by==='label'?1:-1):pSort.dir;
   const sortCol=by!=='label'&&by!=='total'&&cols.has(by)?by:null;
   rk.sort((a,b)=>{let x,y;if(by==='sub'&&R.sub){return dir*(String(R.sub(a)?.t).localeCompare(R.sub(b)?.t)||cmp(R,a,b))}
-    if(by==='label'||(!sortCol&&by!=='total')){return dir*cmp(R,a,b)}
+    if(by==='label'||(!sortCol&&by!=='total')){return dir*cmpD(R,a,b)}
     if(sortCol){x=V(a,sortCol);y=V(b,sortCol)}else{x=rv.get(a);y=rv.get(b)}x=Number.isNaN(x)?-Infinity:x;y=Number.isNaN(y)?-Infinity:y;return dir*(x-y)});
   const lim=+$('#p-n').value,total=rk.length;rk=rk.slice(0,lim);
   const disp=(r,c,v,isRowTot,isColTot)=>{if(Number.isNaN(v))return NaN;
@@ -639,14 +643,14 @@ addEventListener('hashchange',()=>{const h=location.hash.slice(1);if(VIEWS.inclu
   $('#f-min').oninput=e=>{F.min=e.target.value;changed()};$('#f-max').oninput=e=>{F.max=e.target.value;changed()};
   $('#f-reset').onclick=()=>{F=JSON.parse(JSON.stringify(DEF));F.s=[C.sec.indexOf('Practitioners')];syncInputs();changed()};
   const PD=['year','sec','prof','spec','ot','src','band','yrs','first','payee'];
-  const PDEF={r:'payee',c:'year',c2:'none',m:'median',d:'val',g:'spec',tg:'prof',tm:'median'};
+  const PDEF={r:'payee',c:'year',c2:'none',yo:'asc',m:'median',d:'val',g:'spec',tg:'prof',tm:'median'};
   const P=store.get('p2',PDEF);
-  fillSel($('#p-r'),DIMS,['payee','payspec','spec','prof','ot','year','sec','src','band','yrs','first'],P.r);fillSel($('#p-c'),DIMS,['none',...PD.filter(k=>k!=='payee')],P.c);fillSel($('#p-c2'),DIMS,['none',...PD.filter(k=>k!=='payee')],P.c2||'none');fillSel($('#p-m'),MEAS,['mean','median','sum','count','p10','p25','p75','p90','p99','min','max','sd','uniq'],P.m);$('#p-d').value=P.d;
+  fillSel($('#p-r'),DIMS,['payee','payspec','spec','prof','ot','year','sec','src','band','yrs','first'],P.r);fillSel($('#p-c'),DIMS,['none',...PD.filter(k=>k!=='payee')],P.c);fillSel($('#p-c2'),DIMS,['none',...PD.filter(k=>k!=='payee')],P.c2||'none');$('#p-yo').value=P.yo||'asc';fillSel($('#p-m'),MEAS,['mean','median','sum','count','p10','p25','p75','p90','p99','min','max','sd','uniq'],P.m);$('#p-d').value=P.d;
   fillSel($('#b-g'),DIMS,PD.filter(k=>k!=='payee'),P.g);fillSel($('#t-g'),DIMS,['none','sec','prof','spec','ot','band','src','yrs','first'],P.tg);fillSel($('#t-m'),MEAS,Object.keys(MEAS),P.tm);
-  const saveP=()=>store.set('p2',{r:$('#p-r').value,c:$('#p-c').value,c2:$('#p-c2').value,m:$('#p-m').value,d:$('#p-d').value,g:$('#b-g').value,tg:$('#t-g').value,tm:$('#t-m').value});
+  const saveP=()=>store.set('p2',{r:$('#p-r').value,c:$('#p-c').value,c2:$('#p-c2').value,yo:$('#p-yo').value,m:$('#p-m').value,d:$('#p-d').value,g:$('#b-g').value,tg:$('#t-g').value,tm:$('#t-m').value});
   $('#home').onclick=e=>{e.preventDefault();
     F=JSON.parse(JSON.stringify(DEF));F.s=[C.sec.indexOf('Practitioners')];syncInputs();store.set('f',F);
-    $('#p-r').value=PDEF.r;$('#p-c').value=PDEF.c;$('#p-c2').value=PDEF.c2;$('#p-m').value=PDEF.m;$('#p-d').value=PDEF.d;$('#p-n').value='100';$('#p-h').value='1';pSort={by:'auto',dir:-1};
+    $('#p-r').value=PDEF.r;$('#p-c').value=PDEF.c;$('#p-c2').value=PDEF.c2;$('#p-yo').value=PDEF.yo;$('#p-m').value=PDEF.m;$('#p-d').value=PDEF.d;$('#p-n').value='100';$('#p-h').value='1';pSort={by:'auto',dir:-1};
     $('#b-g').value=PDEF.g;$('#b-o').value='med';$('#b-n').value='30';$('#b-min').value='10';$('#b-s').value='lin';
     $('#t-g').value=PDEF.tg;$('#t-m').value=PDEF.tm;$('#t-i').value='abs';$('#t-n').value='8';
     ['#h-b','#h-s','#h-r','#h-y'].forEach(s=>$(s).selectedIndex=s==='#h-b'?1:0);$('#h-in').value='';
@@ -655,7 +659,7 @@ addEventListener('hashchange',()=>{const h=location.hash.slice(1);if(VIEWS.inclu
     document.querySelectorAll('.fs').forEach((d,i)=>d.open=i<6);
     $('#side').classList.remove('on');$('#scrim').classList.remove('on');
     cur='pivot';run();show('pivot');scrollTo(0,0);$('#p-out').scrollTop=0};
-  ['#p-r','#p-c','#p-c2','#p-m','#p-d','#p-n','#p-h'].forEach(s=>$(s).onchange=()=>{if(['#p-r','#p-c','#p-c2'].includes(s))pSort={by:'auto',dir:-1};saveP();pivot()});
+  ['#p-r','#p-c','#p-c2','#p-yo','#p-m','#p-d','#p-n','#p-h'].forEach(s=>$(s).onchange=()=>{if(['#p-r','#p-c','#p-c2'].includes(s))pSort={by:'auto',dir:-1};saveP();pivot()});
   ['#h-b','#h-s','#h-r','#h-y'].forEach(s=>$(s).onchange=hist);$('#h-in').oninput=()=>rankCalc();
   ['#b-g','#b-o','#b-n','#b-min','#b-s'].forEach(s=>$(s).onchange=()=>{saveP();boxes()});
   ['#t-g','#t-m','#t-i','#t-n'].forEach(s=>$(s).onchange=()=>{saveP();trends()});
