@@ -550,7 +550,7 @@ function suggest(){const t=$('#y-q').value.trim().toLowerCase();const box=$('#y-
   hits.sort((a,b)=>ntot[b]-ntot[a]);
   box.innerHTML=hits.slice(0,30).map(k=>`<div data-n="${k}"><span>${esc(names[k])}</span><span class="note" style="margin:0">${nyrs[k]} yr · ${short(ntot[k])}</span></div>`).join('')||'<div>No match</div>';box.style.display='block';
   box.querySelectorAll('[data-n]').forEach(d=>d.onclick=()=>{box.style.display='none';openPayee(+d.dataset.n)})}
-function openPayee(k,jump=true){location.hash='payee';show('payee');$('#y-q').value=names[k];store.set('payee',k);
+function openPayee(k,jump=true){selectTab('payee');if(location.hash!=='#payee')location.hash='payee';$('#y-q').value=names[k];store.set('payee',k);
   if(jump)requestAnimationFrame(()=>{const t=$('.tabs').getBoundingClientRect().top;if(t<0||t>innerHeight*0.6)$('.tabs').scrollIntoView({block:'start'})});
   const rs=[];for(let i=0;i<N;i++)if(cn[i]===k)rs.push(i);rs.sort((a,b)=>cy[a]-cy[b]);
   const sp=rs.map(i=>csp[i]).find((v,j)=>csrc[rs[j]]>0);
@@ -576,7 +576,8 @@ function notes(){$('#n-rec').innerHTML=`<thead><tr><th>Year</th><th>Rows</th><th
 
 /* ---------- views & run ---------- */
 const VIEWS=['pivot','distribution','compare','trends','records','payee','notes'];let cur='pivot';
-function show(v){cur=v;document.querySelectorAll('.tab').forEach(t=>t.setAttribute('aria-selected',t.dataset.v===v));document.querySelectorAll('.view').forEach(s=>s.classList.toggle('on',s.id==='v-'+v));render()}
+function selectTab(v){cur=v;document.querySelectorAll('.tab').forEach(t=>t.setAttribute('aria-selected',t.dataset.v===v));document.querySelectorAll('.view').forEach(s=>s.classList.toggle('on',s.id==='v-'+v))}
+function show(v){selectTab(v);render()}
 function render(){hideTip();if(!D)return;
   if(cur==='pivot')pivot();else if(cur==='distribution')hist();else if(cur==='compare')boxes();else if(cur==='trends')trends();else if(cur==='records')records(!rOrder);else if(cur==='notes')notes();
   if(cur==='payee'&&!$('#y-out').innerHTML){const k=store.get('payee',null);if(k!=null&&names[k])openPayee(k,false)}}
