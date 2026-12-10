@@ -607,7 +607,7 @@ addEventListener('hashchange',()=>{const h=location.hash.slice(1);if(VIEWS.inclu
   const PD=['year','sec','prof','spec','ot','src','band','yrs','first','payee'];
   const PDEF={r:'payee',c:'year',m:'median',d:'val',g:'spec',tg:'prof',tm:'median'};
   const P=store.get('p2',PDEF);
-  fillSel($('#p-r'),DIMS,['payee',...PD.filter(k=>k!=='payee')],P.r);fillSel($('#p-c'),DIMS,['none',...PD.filter(k=>k!=='payee')],P.c);fillSel($('#p-m'),MEAS,Object.keys(MEAS),P.m);$('#p-d').value=P.d;
+  fillSel($('#p-r'),DIMS,['payee','spec','prof','ot','year','sec','src','band','yrs','first'],P.r);fillSel($('#p-c'),DIMS,['none',...PD.filter(k=>k!=='payee')],P.c);fillSel($('#p-m'),MEAS,['mean','median','sum','count','p10','p25','p75','p90','p99','min','max','sd','uniq'],P.m);$('#p-d').value=P.d;
   fillSel($('#b-g'),DIMS,PD.filter(k=>k!=='payee'),P.g);fillSel($('#t-g'),DIMS,['none','sec','prof','spec','ot','band','src','yrs','first'],P.tg);fillSel($('#t-m'),MEAS,Object.keys(MEAS),P.tm);
   const saveP=()=>store.set('p2',{r:$('#p-r').value,c:$('#p-c').value,m:$('#p-m').value,d:$('#p-d').value,g:$('#b-g').value,tg:$('#t-g').value,tm:$('#t-m').value});
   $('#home').onclick=e=>{e.preventDefault();
