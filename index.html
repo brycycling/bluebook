@@ -197,12 +197,12 @@ em.inf{font-style:italic;color:var(--mute)}
   <section class="view" id="v-compare">
     <div class="opts">
       <div class="fld"><span>Group by</span><select class="ctl" id="b-g"></select></div>
-      <div class="fld"><span>Sort by</span><select class="ctl" id="b-o"><option value="med">Median</option><option value="p90">90th percentile</option><option value="n">Count</option><option value="lab">Name</option></select></div>
+      <div class="fld"><span>Sort by</span><select class="ctl" id="b-o"><option value="med">Median</option><option value="mean">Mean</option><option value="p90">90th percentile</option><option value="n">Count</option><option value="lab">Name</option></select></div>
       <div class="fld"><span>Groups shown</span><select class="ctl" id="b-n"><option>15</option><option selected>30</option><option>60</option></select></div>
       <div class="fld"><span>Minimum rows per group</span><select class="ctl" id="b-min"><option>5</option><option selected>10</option><option>30</option></select></div>
       <div class="fld"><span>Amount scale</span><select class="ctl" id="b-s"><option value="lin">Linear</option><option value="log">Logarithmic</option></select></div>
     </div>
-    <p class="note">Box spans the 25th–75th percentile, the dark tick is the median, whiskers run from the 10th to the 90th percentile.</p>
+    <p class="note">Box spans the 25th–75th percentile, the dark tick is the median, the open circle is the mean, and whiskers run from the 10th to the 90th percentile.</p>
     <div class="fig" id="b-fig"></div>
   </section>
 
@@ -484,6 +484,7 @@ function boxes(){
       <line x1="${sx(d.p10)}" x2="${sx(d.p90)}" y1="${y}" y2="${y}" stroke="var(--c1)" stroke-width="2"/>
       <rect x="${sx(d.p25)}" y="${y-9}" width="${Math.max(2,sx(d.p75)-sx(d.p25))}" height="18" rx="3" fill="color-mix(in srgb,var(--c1) 30%,var(--bg))" stroke="var(--c1)" stroke-width="1.5"/>
       <line x1="${sx(d.med)}" x2="${sx(d.med)}" y1="${y-9}" y2="${y+9}" stroke="var(--ink)" stroke-width="2.5"/>
+      <circle cx="${sx(d.mean)}" cy="${y}" r="4" fill="var(--bg)" stroke="var(--ink)" stroke-width="1.5"/>
       <rect data-j="${j}" x="0" y="${y-15}" width="${W}" height="30" fill="transparent"/>`});
     svg.innerHTML=s;
     svg.onmousemove=e=>{const j=e.target.dataset?.j;if(j===undefined){hideTip();return}const d=gs[+j];showTip(e,`<b>${esc(d.l)}</b> · ${num(d.n)} rows<br>Median ${money(d.med)} · mean ${money(d.mean)}<br>P25–P75 ${short(d.p25)} – ${short(d.p75)}<br>P10–P90 ${short(d.p10)} – ${short(d.p90)}`)};
