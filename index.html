@@ -33,6 +33,7 @@ button,select,input{font:inherit;color:inherit}
 <style>
 .top{background:var(--hero);color:#fff;padding:10px 16px}
 .top h1{font-size:clamp(20px,2.2vw,25px)}
+#home{color:inherit;text-decoration:none}#home:hover{opacity:.85}#home:focus-visible{outline:2px solid #fff;outline-offset:3px;border-radius:2px}
 .tophead{display:flex;justify-content:space-between;align-items:center;gap:16px}
 #mode{flex:none;width:36px;height:36px;display:grid;place-items:center;padding:0;border:0;border-radius:50%;background:transparent;color:#fff;opacity:.6;cursor:pointer;transition:opacity .15s,background .15s}
 #mode:hover{opacity:1;background:rgba(255,255,255,.12)}#mode:focus-visible{outline:2px solid #fff;outline-offset:2px}
@@ -40,7 +41,7 @@ button,select,input{font:inherit;color:inherit}
 #load{font-size:13px;opacity:.85}#load:empty{display:none}
 </style>
 <header class="top">
-  <div class="tophead"><h1>BC Blue Book Explorer</h1><button id="mode" type="button" aria-label="Switch to dark theme" title="Switch to dark theme"></button></div>
+  <div class="tophead"><h1><a href="#pivot" id="home" title="Back to the default view">BC Blue Book Explorer</a></h1><button id="mode" type="button" aria-label="Switch to dark theme" title="Switch to dark theme"></button></div>
   <div id="load">Loading payment schedules…</div>
 </header>
 
@@ -589,7 +590,7 @@ addEventListener('hashchange',()=>{const h=location.hash.slice(1);if(VIEWS.inclu
 (async()=>{
   try{await load()}catch(e){$('#load').textContent='The data file could not be loaded. Reload the page to try again.';return}
   prep();
-  F=Object.assign({},DEF,store.get('f',{}));if(!Array.isArray(F.s))F.s=[C.sec.indexOf('Practitioners')];
+  F=Object.assign(JSON.parse(JSON.stringify(DEF)),store.get('f',{}));if(!Array.isArray(F.s))F.s=[C.sec.indexOf('Practitioners')];
   msel('f-y',Y.map((y,k)=>({v:k,l:y.label})),'y');msel('f-s',C.sec.map((s,k)=>({v:k,l:s})),'s');
   const byL=a=>a.map((s,k)=>({v:k,l:s==='—'?'Not applicable (organizations, etc.)':s})).sort((x,y)=>x.l.localeCompare(y.l));
   msel('f-p',byL(C.prof),'p');msel('f-sp',byL(C.spec),'sp');msel('f-ot',byL(C.otype),'ot');syncInputs();
@@ -603,10 +604,22 @@ addEventListener('hashchange',()=>{const h=location.hash.slice(1);if(VIEWS.inclu
   $('#f-min').oninput=e=>{F.min=e.target.value;changed()};$('#f-max').oninput=e=>{F.max=e.target.value;changed()};
   $('#f-reset').onclick=()=>{F=JSON.parse(JSON.stringify(DEF));F.s=[C.sec.indexOf('Practitioners')];syncInputs();changed()};
   const PD=['year','sec','prof','spec','ot','src','band','yrs','first','payee'];
-  const P=store.get('p2',{r:'payee',c:'year',m:'median',d:'val',g:'spec',tg:'prof',tm:'median'});
+  const PDEF={r:'payee',c:'year',m:'median',d:'val',g:'spec',tg:'prof',tm:'median'};
+  const P=store.get('p2',PDEF);
   fillSel($('#p-r'),DIMS,['payee',...PD.filter(k=>k!=='payee')],P.r);fillSel($('#p-c'),DIMS,['none',...PD.filter(k=>k!=='payee')],P.c);fillSel($('#p-m'),MEAS,Object.keys(MEAS),P.m);$('#p-d').value=P.d;
   fillSel($('#b-g'),DIMS,PD.filter(k=>k!=='payee'),P.g);fillSel($('#t-g'),DIMS,['none','sec','prof','spec','ot','band','src','yrs','first'],P.tg);fillSel($('#t-m'),MEAS,Object.keys(MEAS),P.tm);
   const saveP=()=>store.set('p2',{r:$('#p-r').value,c:$('#p-c').value,m:$('#p-m').value,d:$('#p-d').value,g:$('#b-g').value,tg:$('#t-g').value,tm:$('#t-m').value});
+  $('#home').onclick=e=>{e.preventDefault();
+    F=JSON.parse(JSON.stringify(DEF));F.s=[C.sec.indexOf('Practitioners')];syncInputs();store.set('f',F);
+    $('#p-r').value=PDEF.r;$('#p-c').value=PDEF.c;$('#p-m').value=PDEF.m;$('#p-d').value=PDEF.d;$('#p-n').value='100';$('#p-h').value='1';pSort={by:'auto',dir:-1};
+    $('#b-g').value=PDEF.g;$('#b-o').value='med';$('#b-n').value='30';$('#b-min').value='10';$('#b-s').value='lin';
+    $('#t-g').value=PDEF.tg;$('#t-m').value=PDEF.tm;$('#t-i').value='abs';$('#t-n').value='8';
+    ['#h-b','#h-s','#h-r','#h-y'].forEach(s=>$(s).selectedIndex=s==='#h-b'?1:0);$('#h-in').value='';
+    rSort={k:'amt',dir:-1};rPage=0;saveP();
+    if(location.hash!=='#pivot')location.hash='pivot';
+    document.querySelectorAll('.fs').forEach((d,i)=>d.open=i<6);
+    $('#side').classList.remove('on');$('#scrim').classList.remove('on');
+    cur='pivot';run();show('pivot');scrollTo(0,0);$('#p-out').scrollTop=0};
   ['#p-r','#p-c','#p-m','#p-d','#p-n','#p-h'].forEach(s=>$(s).onchange=()=>{if(s==='#p-r')pSort={by:'auto',dir:-1};saveP();pivot()});
   ['#h-b','#h-s','#h-r','#h-y'].forEach(s=>$(s).onchange=hist);$('#h-in').oninput=()=>rankCalc();
   ['#b-g','#b-o','#b-n','#b-min','#b-s'].forEach(s=>$(s).onchange=()=>{saveP();boxes()});
