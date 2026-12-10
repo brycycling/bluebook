@@ -614,10 +614,10 @@ addEventListener('hashchange',()=>{const h=location.hash.slice(1);if(VIEWS.inclu
   $('#f-min').oninput=e=>{F.min=e.target.value;changed()};$('#f-max').oninput=e=>{F.max=e.target.value;changed()};
   $('#f-reset').onclick=()=>{F=JSON.parse(JSON.stringify(DEF));F.s=[C.sec.indexOf('Practitioners')];syncInputs();changed()};
   const PD=['year','sec','prof','spec','ot','src','band','yrs','first','payee'];
-  const P=store.get('p',{r:'spec',c:'year',m:'median',d:'val',g:'spec',tg:'prof',tm:'median'});
-  fillSel($('#p-r'),DIMS,PD,P.r);fillSel($('#p-c'),DIMS,['none',...PD.filter(k=>k!=='payee')],P.c);fillSel($('#p-m'),MEAS,Object.keys(MEAS),P.m);$('#p-d').value=P.d;
+  const P=store.get('p2',{r:'payee',c:'year',m:'median',d:'val',g:'spec',tg:'prof',tm:'median'});
+  fillSel($('#p-r'),DIMS,['payee',...PD.filter(k=>k!=='payee')],P.r);fillSel($('#p-c'),DIMS,['none',...PD.filter(k=>k!=='payee')],P.c);fillSel($('#p-m'),MEAS,Object.keys(MEAS),P.m);$('#p-d').value=P.d;
   fillSel($('#b-g'),DIMS,PD.filter(k=>k!=='payee'),P.g);fillSel($('#t-g'),DIMS,['none','sec','prof','spec','ot','band','src','yrs','first'],P.tg);fillSel($('#t-m'),MEAS,Object.keys(MEAS),P.tm);
-  const saveP=()=>store.set('p',{r:$('#p-r').value,c:$('#p-c').value,m:$('#p-m').value,d:$('#p-d').value,g:$('#b-g').value,tg:$('#t-g').value,tm:$('#t-m').value});
+  const saveP=()=>store.set('p2',{r:$('#p-r').value,c:$('#p-c').value,m:$('#p-m').value,d:$('#p-d').value,g:$('#b-g').value,tg:$('#t-g').value,tm:$('#t-m').value});
   ['#p-r','#p-c','#p-m','#p-d','#p-n','#p-h'].forEach(s=>$(s).onchange=()=>{if(s==='#p-r')pSort={by:'auto',dir:-1};saveP();pivot()});
   ['#h-b','#h-s','#h-r','#h-y'].forEach(s=>$(s).onchange=hist);$('#h-in').oninput=()=>rankCalc();
   ['#b-g','#b-o','#b-n','#b-min','#b-s'].forEach(s=>$(s).onchange=()=>{saveP();boxes()});
