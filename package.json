@@ -1,0 +1,15 @@
+{
+  "name": "bluebook",
+  "version": "1.0.0",
+  "description": "BC Blue Book Explorer - A browser-only data and analytics tool for the BC Medical Services Plan Blue Book",
+  "main": "index.html",
+  "scripts": {
+    "serve": "python3 -m http.server 8000"
+  },
+  "keywords": ["bluebook", "bc", "msp", "analytics"],
+  "author": "Bryan Chow",
+  "license": "UNLICENSED",
+  "dependencies": {
+    "@vercel/analytics": "^1.1.1"
+  }
+}
